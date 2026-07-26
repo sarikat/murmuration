@@ -1,0 +1,161 @@
+import { mulberry32 } from './rng';
+import { SpatialHash } from './spatialHash';
+import type { Predator } from './predator';
+
+export interface BoidsConfig {
+  count: number;
+  halfX: number; halfY: number; halfZ: number; // half-extents of the volume (centered at origin)
+  boundaryMargin: number;      // distance from the edge where turn-back begins
+  boundaryTurnForce: number;   // strength of the soft boundary
+  maxSpeed: number;
+  maxForce: number;
+  perceptionRadius: number;
+  separationRadius: number;
+  separationWeight: number;
+  alignmentWeight: number;
+  cohesionWeight: number;
+  seed: number;
+}
+
+export const defaultConfig: BoidsConfig = {
+  count: 1200,
+  halfX: 220, halfY: 130, halfZ: 220,
+  boundaryMargin: 60,
+  boundaryTurnForce: 260,
+  maxSpeed: 150,
+  maxForce: 220,
+  perceptionRadius: 45,
+  separationRadius: 18,
+  separationWeight: 1.7,
+  alignmentWeight: 1.0,
+  cohesionWeight: 0.9,
+  seed: 1,
+};
+
+export class Flock {
+  cfg: BoidsConfig;
+  readonly posX: Float32Array; readonly posY: Float32Array; readonly posZ: Float32Array;
+  readonly velX: Float32Array; readonly velY: Float32Array; readonly velZ: Float32Array;
+  private readonly accX: Float32Array; private readonly accY: Float32Array; private readonly accZ: Float32Array;
+  private readonly hash: SpatialHash;
+
+  constructor(cfg: BoidsConfig) {
+    this.cfg = cfg;
+    const n = cfg.count;
+    this.posX = new Float32Array(n); this.posY = new Float32Array(n); this.posZ = new Float32Array(n);
+    this.velX = new Float32Array(n); this.velY = new Float32Array(n); this.velZ = new Float32Array(n);
+    this.accX = new Float32Array(n); this.accY = new Float32Array(n); this.accZ = new Float32Array(n);
+    this.hash = new SpatialHash(cfg.perceptionRadius);
+
+    const rand = mulberry32(cfg.seed);
+    for (let i = 0; i < n; i++) {
+      this.posX[i] = (rand() * 2 - 1) * cfg.halfX;
+      this.posY[i] = (rand() * 2 - 1) * cfg.halfY;
+      this.posZ[i] = (rand() * 2 - 1) * cfg.halfZ;
+      // random unit direction * speed
+      const u = rand() * 2 - 1;
+      const t = rand() * Math.PI * 2;
+      const r = Math.sqrt(1 - u * u);
+      const speed = cfg.maxSpeed * (0.5 + 0.5 * rand());
+      this.velX[i] = Math.cos(t) * r * speed;
+      this.velY[i] = u * speed;
+      this.velZ[i] = Math.sin(t) * r * speed;
+    }
+  }
+
+  get count(): number { return this.cfg.count; }
+
+  step(dt: number, predator?: Predator): void {
+    const c = this.cfg;
+    const percSq = c.perceptionRadius * c.perceptionRadius;
+    const sepSq = c.separationRadius * c.separationRadius;
+    this.hash.rebuild(this.posX, this.posY, this.posZ, c.count);
+
+    for (let i = 0; i < c.count; i++) {
+      let sepX = 0, sepY = 0, sepZ = 0, sepN = 0;
+      let aliX = 0, aliY = 0, aliZ = 0, aliN = 0;
+      let cohX = 0, cohY = 0, cohZ = 0, cohN = 0;
+      const xi = this.posX[i], yi = this.posY[i], zi = this.posZ[i];
+
+      this.hash.forEachNeighbor(i, c.perceptionRadius, (j, d2, dx, dy, dz) => {
+        if (d2 > percSq || d2 === 0) return;
+        aliX += this.velX[j]; aliY += this.velY[j]; aliZ += this.velZ[j]; aliN++;
+        cohX += this.posX[j]; cohY += this.posY[j]; cohZ += this.posZ[j]; cohN++;
+        if (d2 < sepSq) {
+          const inv = 1 / Math.sqrt(d2);
+          sepX -= dx * inv * inv; sepY -= dy * inv * inv; sepZ -= dz * inv * inv; sepN++;
+        }
+      });
+
+      let ax = 0, ay = 0, az = 0;
+      const vx = this.velX[i], vy = this.velY[i], vz = this.velZ[i];
+
+      if (aliN > 0) {
+        const s = steer(aliX / aliN, aliY / aliN, aliZ / aliN, vx, vy, vz, c.maxSpeed, c.maxForce);
+        ax += s.x * c.alignmentWeight; ay += s.y * c.alignmentWeight; az += s.z * c.alignmentWeight;
+      }
+      if (cohN > 0) {
+        const s = steer(cohX / cohN - xi, cohY / cohN - yi, cohZ / cohN - zi, vx, vy, vz, c.maxSpeed, c.maxForce);
+        ax += s.x * c.cohesionWeight; ay += s.y * c.cohesionWeight; az += s.z * c.cohesionWeight;
+      }
+      if (sepN > 0) {
+        const s = steer(sepX, sepY, sepZ, vx, vy, vz, c.maxSpeed, c.maxForce);
+        ax += s.x * c.separationWeight; ay += s.y * c.separationWeight; az += s.z * c.separationWeight;
+      }
+
+      // predator flee
+      if (predator && predator.active) {
+        const dx = xi - predator.pos.x, dy = yi - predator.pos.y, dz = zi - predator.pos.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        const fr2 = predator.fearRadius * predator.fearRadius;
+        if (d2 < fr2 && d2 > 0) {
+          const s = steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce);
+          ax += s.x * predator.fleeWeight; ay += s.y * predator.fleeWeight; az += s.z * predator.fleeWeight;
+        }
+      }
+
+      // soft boundary: steer back toward center near the edges
+      ax += boundaryAxis(xi, c.halfX, c.boundaryMargin, c.boundaryTurnForce);
+      ay += boundaryAxis(yi, c.halfY, c.boundaryMargin, c.boundaryTurnForce);
+      az += boundaryAxis(zi, c.halfZ, c.boundaryMargin, c.boundaryTurnForce);
+
+      this.accX[i] = ax; this.accY[i] = ay; this.accZ[i] = az;
+    }
+
+    // integrate (semi-implicit Euler) + clamp speed
+    for (let i = 0; i < c.count; i++) {
+      let vx = this.velX[i] + this.accX[i] * dt;
+      let vy = this.velY[i] + this.accY[i] * dt;
+      let vz = this.velZ[i] + this.accZ[i] * dt;
+      const sp = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (sp > c.maxSpeed) { const k = c.maxSpeed / sp; vx *= k; vy *= k; vz *= k; }
+      this.velX[i] = vx; this.velY[i] = vy; this.velZ[i] = vz;
+      this.posX[i] += vx * dt; this.posY[i] += vy * dt; this.posZ[i] += vz * dt;
+    }
+  }
+}
+
+interface V3 { x: number; y: number; z: number }
+
+function steer(
+  tx: number, ty: number, tz: number,
+  vx: number, vy: number, vz: number,
+  maxSpeed: number, maxForce: number,
+): V3 {
+  const mag = Math.sqrt(tx * tx + ty * ty + tz * tz);
+  if (mag === 0) return { x: 0, y: 0, z: 0 };
+  let sx = (tx / mag) * maxSpeed - vx;
+  let sy = (ty / mag) * maxSpeed - vy;
+  let sz = (tz / mag) * maxSpeed - vz;
+  const sm = Math.sqrt(sx * sx + sy * sy + sz * sz);
+  if (sm > maxForce) { const k = maxForce / sm; sx *= k; sy *= k; sz *= k; }
+  return { x: sx, y: sy, z: sz };
+}
+
+// Returns an inward force component when `p` is within `margin` of ±half.
+function boundaryAxis(p: number, half: number, margin: number, force: number): number {
+  const hi = half - margin;
+  if (p > hi) return -force * ((p - hi) / margin);
+  if (p < -hi) return force * ((-hi - p) / margin);
+  return 0;
+}
