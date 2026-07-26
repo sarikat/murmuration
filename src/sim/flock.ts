@@ -34,6 +34,10 @@ export const defaultConfig: BoidsConfig = {
 
 export class Flock {
   cfg: BoidsConfig;
+  // Fixed bird count for this instance. Decoupled from cfg.count so live
+  // mutation of cfg can't desync the Float32Arrays (changing the count
+  // requires constructing a new Flock). Other cfg fields stay live-tunable.
+  private readonly n: number;
   readonly posX: Float32Array; readonly posY: Float32Array; readonly posZ: Float32Array;
   readonly velX: Float32Array; readonly velY: Float32Array; readonly velZ: Float32Array;
   private readonly accX: Float32Array; private readonly accY: Float32Array; private readonly accZ: Float32Array;
@@ -42,6 +46,7 @@ export class Flock {
   constructor(cfg: BoidsConfig) {
     this.cfg = cfg;
     const n = cfg.count;
+    this.n = n;
     this.posX = new Float32Array(n); this.posY = new Float32Array(n); this.posZ = new Float32Array(n);
     this.velX = new Float32Array(n); this.velY = new Float32Array(n); this.velZ = new Float32Array(n);
     this.accX = new Float32Array(n); this.accY = new Float32Array(n); this.accZ = new Float32Array(n);
@@ -63,22 +68,25 @@ export class Flock {
     }
   }
 
-  get count(): number { return this.cfg.count; }
+  get count(): number { return this.n; }
 
   step(dt: number, predator?: Predator): void {
     const c = this.cfg;
-    const percSq = c.perceptionRadius * c.perceptionRadius;
     const sepSq = c.separationRadius * c.separationRadius;
-    this.hash.rebuild(this.posX, this.posY, this.posZ, c.count);
+    this.hash.rebuild(this.posX, this.posY, this.posZ, this.n);
 
-    for (let i = 0; i < c.count; i++) {
+    for (let i = 0; i < this.n; i++) {
       let sepX = 0, sepY = 0, sepZ = 0, sepN = 0;
       let aliX = 0, aliY = 0, aliZ = 0, aliN = 0;
       let cohX = 0, cohY = 0, cohZ = 0, cohN = 0;
       const xi = this.posX[i], yi = this.posY[i], zi = this.posZ[i];
 
       this.hash.forEachNeighbor(i, c.perceptionRadius, (j, d2, dx, dy, dz) => {
-        if (d2 > percSq || d2 === 0) return;
+        // The spatial hash already filters to within perceptionRadius; only
+        // guard against a coincident bird (d2 === 0) to avoid divide-by-zero.
+        if (d2 === 0) return;
+        // Alignment accumulates raw velocities (mean velocity), not mean unit
+        // heading — deliberate: faster neighbors pull harder. Don't "fix" this.
         aliX += this.velX[j]; aliY += this.velY[j]; aliZ += this.velZ[j]; aliN++;
         cohX += this.posX[j]; cohY += this.posY[j]; cohZ += this.posZ[j]; cohN++;
         if (d2 < sepSq) {
@@ -123,7 +131,7 @@ export class Flock {
     }
 
     // integrate (semi-implicit Euler) + clamp speed
-    for (let i = 0; i < c.count; i++) {
+    for (let i = 0; i < this.n; i++) {
       let vx = this.velX[i] + this.accX[i] * dt;
       let vy = this.velY[i] + this.accY[i] * dt;
       let vz = this.velZ[i] + this.accZ[i] * dt;

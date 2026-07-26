@@ -15,6 +15,7 @@ describe('Flock determinism', () => {
     const b = new Flock(cfg({ seed: 42 }));
     run(a, 200); run(b, 200);
     expect(Array.from(a.posX)).toEqual(Array.from(b.posX));
+    expect(Array.from(a.posY)).toEqual(Array.from(b.posY));
     expect(Array.from(a.posZ)).toEqual(Array.from(b.posZ));
     expect(Array.from(a.velY)).toEqual(Array.from(b.velY));
   });
@@ -66,5 +67,12 @@ describe('Flock invariants', () => {
       expect(Math.abs(f.posY[i])).toBeLessThanOrEqual(halfY + slack);
       expect(Math.abs(f.posZ[i])).toBeLessThanOrEqual(halfZ + slack);
     }
+  });
+
+  it('single bird (no neighbors) stays finite', () => {
+    const f = new Flock(cfg({ count: 1 }));
+    run(f, 60, makePredator({ active: true, pos: { x: 0, y: 0, z: 0 } }));
+    expect(Number.isFinite(f.posX[0]) && Number.isFinite(f.posY[0]) && Number.isFinite(f.posZ[0])).toBe(true);
+    expect(Number.isFinite(f.velX[0]) && Number.isFinite(f.velY[0]) && Number.isFinite(f.velZ[0])).toBe(true);
   });
 });
