@@ -47,12 +47,13 @@ export class SpatialHash {
   ): void {
     const r2 = radius * radius;
     const xi = this.px[i], yi = this.py[i], zi = this.pz[i];
+    // at least the 3x3x3 cube around the home cell; larger radii widen the sweep
     const span = Math.max(1, Math.ceil(radius / this.cellSize));
     const cx = this.cell(xi), cy = this.cell(yi), cz = this.cell(zi);
-    for (let dx = -span; dx <= span; dx++) {
-      for (let dy = -span; dy <= span; dy++) {
-        for (let dz = -span; dz <= span; dz++) {
-          const b = this.buckets.get(this.key(cx + dx, cy + dy, cz + dz));
+    for (let ox = -span; ox <= span; ox++) {
+      for (let oy = -span; oy <= span; oy++) {
+        for (let oz = -span; oz <= span; oz++) {
+          const b = this.buckets.get(this.key(cx + ox, cy + oy, cz + oz));
           if (b === undefined) continue;
           for (let idx = 0; idx < b.length; idx++) {
             const j = b[idx];
