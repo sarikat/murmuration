@@ -20,53 +20,38 @@ Node pinned in `.nvmrc`; `package-lock.json` committed. See
 
 ## Current state (implemented)
 
-**Phase 0 — shipped.** A 2D, deterministic boids core with Reynolds'
-separation / alignment / cohesion, a Three.js point renderer, a live parameter
-panel, and a Vitest suite (determinism, invariants, polarization metric).
+**Milestone 1 — implemented.** Full 3D murmuration sim with God-mode cockpit.
+CPU sim + 3D uniform-grid spatial hash, InstancedMesh renderer, orbit camera,
+predator disturbance sphere, live parameter sliders, and a Vitest suite
+(12 tests: spatial-hash correctness, determinism, invariants, metrics).
 
 ```
 src/
-  sim/     rng.ts · boids.ts · metrics.ts  (+ *.test.ts)   ← pure, 2D
-  render/  renderer.ts                                       ← Three.js points
-  main.ts  fixed-timestep loop, HUD, sliders, ?warmup=N
+  sim/     rng.ts · vec3.ts · spatialHash.ts · flock.ts · predator.ts · metrics.ts
+           (+ *.test.ts)                                   ← pure, 3D, deterministic
+  render/  sceneEnv.ts · flockRenderer.ts · predatorRenderer.ts  ← Three.js
+  camera/  godCamera.ts · modeManager.ts  (God | Hawk; Hawk stubbed)
+  input/   predatorController.ts (pointer → 3D predator position)
+  ui/      cockpit.ts (live sliders + metrics HUD)
+  main.ts  fixed-timestep loop (DT=1/60), wiring, ?warmup=N
 ```
 
 Run it: `npm run dev` (→ http://localhost:5173), `npm test`, `npm run typecheck`.
 
-## Target architecture (Milestone 1 — in design)
-
-Moving to **full 3D**, **sim-first with the hawk stubbed** as a draggable
-disturbance sphere, **CPU sim + 3D uniform-grid spatial hash**, God mode only
-(Hawk mode scaffolded but stubbed). See ADRs
-[0003](adr/0003-game-concept-hawk-predator-plus-god-pov.md),
-[0004](adr/0004-full-3d.md),
-[0005](adr/0005-milestone-1-sim-first-hawk-stubbed.md),
-[0006](adr/0006-cpu-sim-with-spatial-hash.md).
-
-Proposed module layout (pending final design approval):
-
-```
-src/
-  sim/     rng · vec3 · spatialHash · flock · predator · metrics   ← pure, 3D, tested
-  render/  flockRenderer (InstancedMesh) · predatorRenderer · sceneEnv
-  camera/  godCamera · modeManager (God | Hawk; only God active)
-  input/   predatorController (pointer → 3D predator position)
-  ui/      cockpit (param sliders + live metrics)
-  main.ts  fixed-timestep loop, wiring
-```
-
 Data flow (per frame): pointer → predator position; fixed-timestep loop does
-`spatialHash.rebuild()` → `flock.step(dt)` (reads config + predator + neighbors)
-→ renderers read sim state → god camera renders; metrics sampled for the cockpit;
-cockpit sliders mutate config live.
+`spatialHash.rebuild()` → `flock.step(dt, predator)` (reads config + predator +
+neighbors) → renderers read sim state → OrbitControls renders; metrics sampled
+every 500 ms for the cockpit; cockpit sliders mutate config live.
 
-The detailed, approved Milestone 1 spec will live in
-`docs/superpowers/specs/` once the brainstorm completes.
+## Target architecture (Milestone 2 — not yet started)
+
+Hawk flight & camera embodiment; obstacles / wind / food; scoring / objectives;
+GPU compute; topological neighbors. New ADRs + plan when these come up.
 
 ## Testing strategy
 
 Headless Vitest over the pure core: determinism (seed reproducibility),
 invariants (no NaN, speed bounded, stays in bounds), metrics (polarization rises
-as the flock organizes; predator disturbs local order), and — for Milestone 1 —
-a **spatial-hash correctness property** (its neighbor set must exactly match
+as the flock organizes; predator disturbs local order), and the
+**spatial-hash correctness property** (its neighbor set must exactly match
 brute force within a radius). Visual snapshots via headless Chrome + `?warmup=N`.
