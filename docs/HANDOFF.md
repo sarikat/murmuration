@@ -14,6 +14,8 @@ _Last updated: 2026-07-26_
   (https://github.com/sarikat/murmuration), remote `origin`, branch `main`.
 - **Design in progress:** Milestone 1 (3D, sim-first, hawk stubbed) is being
   brainstormed. Decisions locked and recorded as ADRs 0001–0006.
+- **Tooling:** `playtest-capture` skill built (project-level, in
+  `.claude/skills/`) — codifies the headless screenshot recipe.
 
 ## Next steps
 
@@ -32,6 +34,21 @@ _Last updated: 2026-07-26_
 - Exact bird count target and mesh style for rendering.
 - Whether to add the Stop-hook auto-update + `/handoff` skill (offered, deferred).
 
+## Custom tooling — just-in-time (decided 2026-07-26)
+
+Do NOT clone a big fleet of agents/skills. Most generic needs are already covered
+by built-in Claude Code + superpowers (Plan agent, writing-plans,
+systematic-debugging, /code-review, Explore, deep-understanding). Build only
+murmuration-specific tools, when the code that needs them exists:
+
+- **`playtest-capture`** — DONE (headless screenshot skill).
+- **`metrics-loop`** — TODO once the 3D sim exists: run the headless sim across
+  parameter sets, compute polarization/spread, report the best. This is the
+  AI-orchestration tuning engine.
+- **`sim-doctrine` reviewer** — TODO once there's more sim code: enforce ADR-0001
+  (no Three.js/DOM in `src/sim/`), determinism intact, invariants +
+  spatial-hash-correctness tests green.
+
 ## Valuable context / gotchas
 
 - **Dev env is temporary.** Everything must survive `git clone` + `npm install`
@@ -49,3 +66,5 @@ _Last updated: 2026-07-26_
 - 2026-07-26 — Phase 0 built, tested, pushed to private repo. Brainstormed
   Milestone 1 direction (hawk + god, two modes, full 3D, sim-first, CPU+spatial
   hash). Recorded ADRs 0001–0006 and set up docs (ARCHITECTURE, HANDOFF, CLAUDE).
+- 2026-07-26 — Decided custom-tooling strategy (just-in-time, don't clone a
+  fleet). Built the `playtest-capture` skill and verified it end-to-end.
