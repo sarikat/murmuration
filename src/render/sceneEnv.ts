@@ -14,7 +14,7 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
   scene.fog = new THREE.Fog(0x0a0e1a, 400, 1100);
 
   const camera = new THREE.PerspectiveCamera(60, 1, 1, 5000);
-  camera.position.set(cfg.halfX * 0.8, cfg.halfY * 1.5, cfg.halfZ * 2.0);
+  camera.position.set(0, cfg.halfY * 1.5, cfg.halfZ * 2.0);
   camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });

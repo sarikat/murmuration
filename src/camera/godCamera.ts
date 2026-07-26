@@ -7,6 +7,7 @@ export class GodCamera {
     this.controls = new OrbitControls(camera, dom);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
+    this.controls.target.set(0, 0, 0);
   }
   update(): void { this.controls.update(); }
 }

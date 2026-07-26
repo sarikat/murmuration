@@ -1,6 +1,6 @@
 import { Flock, defaultConfig, type BoidsConfig } from './sim/flock';
 import { makePredator } from './sim/predator';
-import { polarization, meanNearestNeighborDistance } from './sim/metrics';
+import { polarization } from './sim/metrics';
 import { createSceneEnv } from './render/sceneEnv';
 import { GodCamera } from './camera/godCamera';
 import { FlockRenderer } from './render/flockRenderer';
@@ -69,8 +69,7 @@ requestAnimationFrame(frame);
 /** O(n^2) NND over a subset of the flock for the live HUD. */
 function nndSubset(f: Flock, limit: number): number {
   if (limit < 2) return 0;
-  // Temporarily override count so meanNearestNeighborDistance only sees `limit` birds.
-  // We avoid modifying the flock; instead inline the computation.
+  // Inline nearest-neighbor distance over the first `limit` birds (kept cheap).
   let total = 0;
   for (let i = 0; i < limit; i++) {
     let best = Infinity;
@@ -86,6 +85,3 @@ function nndSubset(f: Flock, limit: number): number {
   }
   return total / limit;
 }
-
-// Suppress unused import warning: meanNearestNeighborDistance is available for full-flock use.
-void meanNearestNeighborDistance;
