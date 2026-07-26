@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Murmuration — Phase 0</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { height: 100%; overflow: hidden; background: #0a0e1a; }
+      #scene { display: block; width: 100vw; height: 100vh; }
+      #hud {
+        position: fixed; top: 12px; left: 12px;
+        font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #cfe4ff; background: rgba(10, 14, 26, 0.7);
+        border: 1px solid rgba(159, 211, 255, 0.25); border-radius: 8px;
+        padding: 12px 14px; backdrop-filter: blur(6px); user-select: none;
+        min-width: 210px;
+      }
+      #hud h1 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9fd3ff; margin-bottom: 8px; }
+      #hud .stat { display: flex; justify-content: space-between; }
+      #hud .stat b { color: #fff; }
+      #hud label { display: block; margin-top: 8px; }
+      #hud label span { float: right; color: #9fd3ff; }
+      #hud input[type="range"] { width: 100%; accent-color: #9fd3ff; }
+      #hud button {
+        margin-top: 12px; width: 100%; cursor: pointer;
+        background: rgba(159, 211, 255, 0.15); color: #cfe4ff;
+        border: 1px solid rgba(159, 211, 255, 0.35); border-radius: 6px; padding: 6px;
+        font: inherit;
+      }
+      #hud button:hover { background: rgba(159, 211, 255, 0.28); }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="hud">
+      <h1>Murmuration · Phase 0</h1>
+      <div class="stat"><span>boids</span><b id="count">—</b></div>
+      <div class="stat"><span>fps</span><b id="fps">—</b></div>
+      <div class="stat"><span>polarization</span><b id="pol">—</b></div>
+
+      <label>separation <span id="separationWeight-val"></span>
+        <input type="range" id="separationWeight" min="0" max="4" step="0.05" value="1.7" />
+      </label>
+      <label>alignment <span id="alignmentWeight-val"></span>
+        <input type="range" id="alignmentWeight" min="0" max="4" step="0.05" value="1.0" />
+      </label>
+      <label>cohesion <span id="cohesionWeight-val"></span>
+        <input type="range" id="cohesionWeight" min="0" max="4" step="0.05" value="0.9" />
+      </label>
+      <label>max speed <span id="maxSpeed-val"></span>
+        <input type="range" id="maxSpeed" min="40" max="300" step="5" value="140" />
+      </label>
+      <label>perception <span id="perceptionRadius-val"></span>
+        <input type="range" id="perceptionRadius" min="15" max="120" step="1" value="55" />
+      </label>
+
+      <button id="reseed">Reseed flock</button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
