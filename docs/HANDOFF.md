@@ -4,32 +4,32 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-07-26_
+_Last updated: 2026-07-27_
 
 ## Where things stand
 
-- **Milestone 1 complete (God-mode MVP):** Full 3D murmuration with spatial
-  hash, InstancedMesh rendering, OrbitControls, predator disturbance sphere,
-  live cockpit sliders, and metrics. 12 Vitest tests passing, typecheck clean.
-- **Branch:** `milestone-1-3d` (not yet merged to main — awaiting final review).
-- **Repo:** private GitHub `sarikat/murmuration`
-  (https://github.com/sarikat/murmuration), remote `origin`.
+- **Milestone 1 complete and merged to `main`** (commit `bd83cb2`), pushed to
+  `sarikat/murmuration`: full 3D God-mode murmuration (spatial hash, InstancedMesh,
+  OrbitControls, predator sphere, live cockpit, metrics). 12 tests, typecheck clean.
+- **Milestone 2 (embodied flight) — design approved, spec + ADRs 0007/0008 written.**
+  Next: implementation plan, then build. Chosen: both-switchable role
+  (predator/peer), mouse-flight controls, third-person chase cam, free-flight slice.
+- **Repo:** private GitHub `sarikat/murmuration`, remote `origin`.
 - **Tooling:** `playtest-capture` skill confirmed working for visual verification.
 
 ## Next steps
 
-1. Merge `milestone-1-3d` to `main` after final code review.
-2. Milestone 2: Hawk flight & camera embodiment (first-person hawk POV).
-3. Add obstacles / wind / food world-building elements.
-4. Scoring / objectives (hunt-and-catch game loop).
-5. Potential GPU compute for larger flocks (currently CPU + spatial hash handles
-   ~1200 birds at real-time well).
+1. Write the M2 implementation plan (writing-plans), then build via
+   subagent-driven TDD on a `milestone-2-flight` branch.
+2. Beauty pass (next milestone after flight): skybox/atmosphere + varied,
+   animated bird species + backdrops.
+3. Later: scoring/objectives; first-person camera; obstacles/wind; GPU for
+   larger flocks; topological neighbors.
 
 ## Open questions / not yet decided
 
-- Hawk flight & camera embodiment (deferred past Milestone 1).
-- Obstacles / wind / food world-building (deferred).
-- Exact bird count target and mesh style for rendering.
+- Exact player-bird mesh/appearance and how distinct it looks from the flock.
+- Peer-influence tuning (how strongly the flock follows a peer).
 - Whether to add the Stop-hook auto-update + `/handoff` skill (offered, deferred).
 
 ## Custom tooling — just-in-time (decided 2026-07-26)
@@ -73,3 +73,8 @@ murmuration-specific tools, when the code that needs them exists:
   Cockpit (sliders + live metrics). main.ts wires all with fixed-timestep loop
   and ?warmup=N. Visual check: 1200 birds, polarization=0.972, nnd=15.5.
   Branch: milestone-1-3d. Awaiting merge.
+- 2026-07-27 — Merged milestone-1-3d → main (bd83cb2), pushed. Brainstormed
+  Milestone 2 (embodied flight): both-switchable predator/peer role, mouse-flight
+  controls, third-person chase cam, free-flight slice. Recorded ADRs 0007–0008
+  and the M2 spec. Player integrates as a pure sim input; Predator generalizes
+  into Influence.

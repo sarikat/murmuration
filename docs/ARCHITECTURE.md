@@ -43,10 +43,26 @@ Data flow (per frame): pointer → predator position; fixed-timestep loop does
 neighbors) → renderers read sim state → OrbitControls renders; metrics sampled
 every 500 ms for the cockpit; cockpit sliders mutate config live.
 
-## Target architecture (Milestone 2 — not yet started)
+## Target architecture (Milestone 2 — embodied flight, in design)
 
-Hawk flight & camera embodiment; obstacles / wind / food; scoring / objectives;
-GPU compute; topological neighbors. New ADRs + plan when these come up.
+Take control of a bird and fly with the flock: mouse-flight controls, a
+third-person chase camera, and a toggle between **predator** (flock flees) and
+**peer** (flock accepts you / you can lead). God mode stays as-is.
+
+Key changes (see ADRs [0007](adr/0007-embodied-flight-milestone-2.md),
+[0008](adr/0008-player-bird-as-pure-sim-input.md), and the spec in
+`docs/superpowers/specs/2026-07-27-murmuration-milestone-2-embodied-flight-design.md`):
+
+- `src/sim/playerBird.ts` (NEW, pure) — flight dynamics `step(dt, ControlInput)`.
+- `src/sim/influence.ts` (NEW, pure) — generalizes `predator.ts` into
+  `Influence { pos, vel, role:'predator'|'peer', radius, weight, active }`;
+  `flock.step(dt, influence?)` handles both roles.
+- `src/camera/flightCamera.ts` (NEW) + `modeManager` gains a real `God ↔ Fly` switch.
+- `src/input/flightController.ts` (NEW) — pointer-lock mouse + keys → ControlInput.
+- `src/render/playerBirdRenderer.ts` (NEW).
+
+Still deferred beyond M2: scoring/objectives, first-person camera, wing-flap/juice,
+varied species + backdrops (beauty pass), GPU compute, topological neighbors.
 
 ## Testing strategy
 
