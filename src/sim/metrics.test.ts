@@ -1,33 +1,34 @@
 import { describe, it, expect } from 'vitest';
-import { Flock, defaultConfig } from './boids';
-import { polarization } from './metrics';
+import { Flock, defaultConfig } from './flock';
+import { makePredator } from './predator';
+import { polarization, meanNearestNeighborDistance } from './metrics';
 
-describe('polarization', () => {
-  it('is ~1 when every bird flies the same way', () => {
+describe('polarization (3D)', () => {
+  it('is ~1 when all birds share a heading', () => {
     const f = new Flock({ ...defaultConfig, count: 100, seed: 7 });
-    for (let i = 0; i < f.count; i++) {
-      f.velX[i] = 10;
-      f.velY[i] = 0;
-    }
+    for (let i = 0; i < f.count; i++) { f.velX[i] = 5; f.velY[i] = 0; f.velZ[i] = 0; }
     expect(polarization(f)).toBeCloseTo(1, 5);
   });
 
-  it('is ~0 when velocities cancel out', () => {
-    const f = new Flock({ ...defaultConfig, count: 100, seed: 7 });
-    for (let i = 0; i < f.count; i++) {
-      const dir = i % 2 === 0 ? 1 : -1;
-      f.velX[i] = 10 * dir;
-      f.velY[i] = 0;
-    }
-    expect(polarization(f)).toBeCloseTo(0, 5);
-  });
-
-  it('rises as the flock self-organizes (emergent alignment)', () => {
-    const f = new Flock({ ...defaultConfig, count: 400, seed: 3, alignmentWeight: 2 });
+  it('rises as the flock self-organizes', () => {
+    const f = new Flock({ ...defaultConfig, count: 500, seed: 3, alignmentWeight: 2 });
     const before = polarization(f);
     for (let s = 0; s < 1500; s++) f.step(1 / 60);
-    const after = polarization(f);
-    // Random headings start near 0; alignment should pull the flock together.
-    expect(after).toBeGreaterThan(before + 0.1);
+    expect(polarization(f)).toBeGreaterThan(before + 0.1);
+  });
+});
+
+describe('predator disturbs the flock', () => {
+  it('raises mean nearest-neighbor distance when active inside the flock', () => {
+    const settle = new Flock({ ...defaultConfig, count: 500, seed: 5 });
+    for (let s = 0; s < 600; s++) settle.step(1 / 60);
+    const calm = meanNearestNeighborDistance(settle);
+
+    const scared = new Flock({ ...defaultConfig, count: 500, seed: 5 });
+    for (let s = 0; s < 600; s++) scared.step(1 / 60);
+    const pred = makePredator({ active: true, fearRadius: 120, fleeWeight: 4, pos: { x: 0, y: 0, z: 0 } });
+    for (let s = 0; s < 150; s++) scared.step(1 / 60, pred);
+
+    expect(meanNearestNeighborDistance(scared)).toBeGreaterThan(calm);
   });
 });

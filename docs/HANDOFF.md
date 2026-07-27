@@ -8,24 +8,22 @@ _Last updated: 2026-07-26_
 
 ## Where things stand
 
-- **Phase 0 shipped:** deterministic 2D boids core + Three.js renderer + live
-  sliders + Vitest suite (8 tests green, typecheck clean).
+- **Milestone 1 complete (God-mode MVP):** Full 3D murmuration with spatial
+  hash, InstancedMesh rendering, OrbitControls, predator disturbance sphere,
+  live cockpit sliders, and metrics. 12 Vitest tests passing, typecheck clean.
+- **Branch:** `milestone-1-3d` (not yet merged to main — awaiting final review).
 - **Repo:** private GitHub `sarikat/murmuration`
-  (https://github.com/sarikat/murmuration), remote `origin`, branch `main`.
-- **Design in progress:** Milestone 1 (3D, sim-first, hawk stubbed) is being
-  brainstormed. Decisions locked and recorded as ADRs 0001–0006.
-- **Tooling:** `playtest-capture` skill built (project-level, in
-  `.claude/skills/`) — codifies the headless screenshot recipe.
+  (https://github.com/sarikat/murmuration), remote `origin`.
+- **Tooling:** `playtest-capture` skill confirmed working for visual verification.
 
 ## Next steps
 
-1. Finish the Milestone 1 design (data flow + 3D mechanics + testing sections),
-   get approval, write the spec to `docs/superpowers/specs/`.
-2. Turn the spec into an implementation plan (writing-plans skill).
-3. Build the 3D sim core: `vec3`, `spatialHash` (+ correctness test vs brute
-   force), `flock` (3D SoA, soft boundary), `predator`, 3D `metrics`.
-4. Render layer (InstancedMesh, oriented birds), god orbit camera, predator
-   drag, cockpit.
+1. Merge `milestone-1-3d` to `main` after final code review.
+2. Milestone 2: Hawk flight & camera embodiment (first-person hawk POV).
+3. Add obstacles / wind / food world-building elements.
+4. Scoring / objectives (hunt-and-catch game loop).
+5. Potential GPU compute for larger flocks (currently CPU + spatial hash handles
+   ~1200 birds at real-time well).
 
 ## Open questions / not yet decided
 
@@ -68,3 +66,10 @@ murmuration-specific tools, when the code that needs them exists:
   hash). Recorded ADRs 0001–0006 and set up docs (ARCHITECTURE, HANDOFF, CLAUDE).
 - 2026-07-26 — Decided custom-tooling strategy (just-in-time, don't clone a
   fleet). Built the `playtest-capture` skill and verified it end-to-end.
+- 2026-07-26 — Milestone 1 God-mode MVP complete. Chunks 1–2 built pure 3D sim
+  (vec3, spatialHash, flock, predator, metrics; 12 tests). Chunk 3 built render
+  layer (sceneEnv, flockRenderer/InstancedMesh, predatorRenderer/sphere),
+  godCamera/OrbitControls, ModeManager (hawk stubbed), PredatorController,
+  Cockpit (sliders + live metrics). main.ts wires all with fixed-timestep loop
+  and ?warmup=N. Visual check: 1200 birds, polarization=0.972, nnd=15.5.
+  Branch: milestone-1-3d. Awaiting merge.

@@ -1,32 +1,20 @@
-import { Flock } from './boids';
+import type { Flock } from './flock';
 
-/**
- * Polarization / order parameter: the magnitude of the mean heading (unit
- * velocity) across the flock. 0 = total disorder, 1 = everyone flying the same
- * way. This is the primary quantitative measure of "does it look like a
- * murmuration", and doubles as a test oracle and an orchestration reward signal.
- */
+/** Order parameter: magnitude of mean heading. 0 = disorder, 1 = aligned. */
 export function polarization(flock: Flock): number {
   const n = flock.count;
   if (n === 0) return 0;
-  let sx = 0;
-  let sy = 0;
+  let sx = 0, sy = 0, sz = 0;
   for (let i = 0; i < n; i++) {
-    const vx = flock.velX[i];
-    const vy = flock.velY[i];
-    const m = Math.sqrt(vx * vx + vy * vy);
+    const vx = flock.velX[i], vy = flock.velY[i], vz = flock.velZ[i];
+    const m = Math.sqrt(vx * vx + vy * vy + vz * vz);
     if (m === 0) continue;
-    sx += vx / m;
-    sy += vy / m;
+    sx += vx / m; sy += vy / m; sz += vz / m;
   }
-  return Math.sqrt(sx * sx + sy * sy) / n;
+  return Math.sqrt(sx * sx + sy * sy + sz * sz) / n;
 }
 
-/**
- * Mean distance from each bird to its single nearest neighbor. A useful health
- * signal: it should settle into a stable band, not collapse to zero (clumping)
- * or blow up (dispersal). O(n^2) — intended for tests/analysis, not the hot loop.
- */
+/** Mean distance from each bird to its nearest neighbor (O(n^2); tests/analysis only). */
 export function meanNearestNeighborDistance(flock: Flock): number {
   const n = flock.count;
   if (n < 2) return 0;
@@ -37,7 +25,8 @@ export function meanNearestNeighborDistance(flock: Flock): number {
       if (i === j) continue;
       const dx = flock.posX[j] - flock.posX[i];
       const dy = flock.posY[j] - flock.posY[i];
-      const d2 = dx * dx + dy * dy;
+      const dz = flock.posZ[j] - flock.posZ[i];
+      const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < best) best = d2;
     }
     total += Math.sqrt(best);
