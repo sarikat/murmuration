@@ -31,8 +31,12 @@ working tree clean, M2 merged to `main`.
   flock: pure `PlayerBird` flight dynamics + `Influence` (generalized the M1
   predator into `predator|peer`), a third-person chase camera, pointer-lock
   flight controls, a distinct player-bird mesh, and a God↔Fly mode switch. God
-  mode is unchanged from M1 (verified: 1200 birds, pol 0.972, nnd 15.5). 22 tests
-  (added 7 playerBird + 2 influence + 1 auto-bank), typecheck clean.
+  mode is unchanged from M1 (verified: 1200 birds, pol 0.972, nnd 15.5). 23 tests,
+  typecheck clean. Post-playtest refinements: **bird-like flight** (glide drag +
+  flap surge, slower start 40 / cap 150 — no more flying straight into walls); an
+  **orientation environment** (gradient sky, ground grid, brighter bounds — the
+  void was disorienting); **peer no longer collapses** the flock (interim, see M3);
+  snappier steer sensitivity.
   Controls: `F` fly · click-lock mouse · mouse steer · `W`/`Shift` throttle ·
   `Space` flap · `P` predator/peer · `Esc` god.
 - **Repo:** private GitHub `sarikat/murmuration`, remote `origin`.
@@ -42,17 +46,29 @@ working tree clean, M2 merged to `main`.
 
 ## Roadmap after M2
 
-1. **Beauty pass** (user explicitly wants this): skybox/atmosphere/lighting +
-   varied, animated bird species + backdrops. Makes flight gorgeous.
-2. Scoring / objectives (a real game loop on top of flight).
-3. First-person flight camera; obstacles / wind fields.
-4. Bigger/more-alive flock: topological neighbors (~6–7) + GPU compute.
-5. Tooling: the `metrics-loop` + record/replay for AI-orchestrated tuning.
+Two designed-and-ready candidate milestones (user picks order):
+
+- **Milestone 3 — Peer behavior** (designed 2026-08-01: ADR 0009 + spec
+  `docs/superpowers/specs/2026-08-01-murmuration-milestone-3-peer-behavior-design.md`).
+  Make the peer role *influence without convergence* — lead the flock's heading
+  and shape it while it keeps natural spacing (no clumping onto you). M2 ships an
+  interim `PEER_COHESION = 0.15` stopgap in `flock.ts`; M3 replaces it with real
+  spacing-preserving leadership + tests ("steers heading" AND "NND stays near
+  baseline"). Needs brainstorm → TDD plan → build.
+- **Beauty pass** (user explicitly wants this): richer skybox/atmosphere/lighting
+  + varied, animated bird species + backdrops. M2 added a functional orientation
+  environment (gradient sky, ground grid, brighter bounds); this makes it
+  genuinely gorgeous.
+
+Then: scoring/objectives · first-person camera · obstacles/wind · bigger flock
+(topological neighbors + GPU) · tooling (`metrics-loop` + record/replay).
 
 ## Open questions / not yet decided
 
+- Peer leadership mechanism (personal-space bubble vs. distance falloff vs.
+  lead-point-ahead) — the core of Milestone 3; see ADR 0009.
 - Exact player-bird mesh/appearance and how distinct it looks from the flock.
-- Peer-influence tuning (how strongly the flock follows a peer).
+- Fly-mode wall behavior: hard clamp (current) vs. a gentle auto-turn-away.
 - Whether to add the Stop-hook auto-update + `/handoff` skill (offered, deferred).
 
 ## Custom tooling — just-in-time (decided 2026-07-26)
@@ -116,4 +132,12 @@ murmuration-specific tools, when the code that needs them exists:
   (aliased by reference); PredatorController is mode-guarded and influence pos/vel
   are de-aliased on returning to God, so M1 God behavior is byte-identical.
   22 tests green, typecheck clean; God regression pixel-clean; fly render verified
-  headless. Awaited user flight-feel playtest, then merged milestone-2-flight → main.
+  headless. Awaited user flight-feel playtest before merge.
+- 2026-08-01 — M2 flight-feel playtest revealed fixes (still pre-merge on
+  milestone-2-flight): (1) flight was too fast into walls → new bird-like model
+  (glide drag toward a slow floor + flap surge, slower start/cap); (2) the dark
+  void gave no orientation → added a gradient sky, ground grid, brighter bounds,
+  hemisphere light; (3) peer mode collapsed the flock into a ball → interim
+  alignment-dominant peer (light 0.15 cohesion) and **designed Milestone 3 (peer
+  behavior)**: ADR 0009 + spec, goal "influence without convergence"; (4) bumped
+  flight steer sensitivity. 23 tests green, typecheck clean.
