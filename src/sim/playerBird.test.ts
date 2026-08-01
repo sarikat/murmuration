@@ -61,4 +61,12 @@ describe('PlayerBird trajectory', () => {
     expect(Math.abs(b.pos.y)).toBeLessThanOrEqual(c.halfY + 1e-6);
     expect(Math.abs(b.pos.z)).toBeLessThanOrEqual(c.halfZ + 1e-6);
   });
+
+  it('auto-banks into a held turn and levels out when released', () => {
+    const b = new PlayerBird(defaultPlayerConfig);
+    run(b, 60, { ...zeroControl(), yaw: 1 }); // hold a right turn -> roll toward -maxBank
+    expect(b.roll).toBeLessThan(-0.3);
+    run(b, 120, zeroControl());               // release -> roll decays back to level
+    expect(Math.abs(b.roll)).toBeLessThan(0.05);
+  });
 });

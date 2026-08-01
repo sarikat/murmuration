@@ -1,4 +1,5 @@
 import type { Vec3 } from './vec3';
+import { defaultConfig } from './flock';
 
 /** Normalized flight input produced by the input layer each frame. */
 export interface ControlInput {
@@ -20,7 +21,7 @@ export interface PlayerConfig {
   flapImpulse: number;
   maxBank: number;   // radians of visual roll at full yaw
   bankLerp: number;  // per-second bank smoothing factor
-  // containment volume (matches the flock's box)
+  // containment volume — shares the flock's box (single source of truth below)
   halfX: number; halfY: number; halfZ: number;
 }
 
@@ -28,7 +29,8 @@ export const defaultPlayerConfig: PlayerConfig = {
   yawRate: 1.6, pitchRate: 1.2, accel: 120,
   minSpeed: 60, maxSpeed: 260, cruiseSpeed: 150,
   flapImpulse: 90, maxBank: 0.6, bankLerp: 6,
-  halfX: 220, halfY: 130, halfZ: 220,
+  // Derive the volume from the flock config so the two can't silently drift.
+  halfX: defaultConfig.halfX, halfY: defaultConfig.halfY, halfZ: defaultConfig.halfZ,
 };
 
 const MAX_PITCH = (80 * Math.PI) / 180;
