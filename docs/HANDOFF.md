@@ -4,43 +4,41 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-07-27_
+_Last updated: 2026-08-01_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**Goal:** implement Milestone 2 (embodied flight). The design, ADRs, and a full
-TDD implementation plan are already written and committed on `main`.
+**Goal:** the **beauty pass** — make flight gorgeous. M2 (embodied flight) is
+built and merged. Next is skybox/atmosphere/lighting + varied, animated bird
+species + backdrops (see Roadmap #1). Brainstorm direction first, then ADR + plan
+before building (the M1/M2 rhythm: design → ADR → TDD plan → subagent execution).
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
-   `docs/ARCHITECTURE.md` → the plan
-   `docs/superpowers/plans/2026-07-27-murmuration-milestone-2-embodied-flight.md`
-   (and ADRs 0007, 0008).
+   `docs/ARCHITECTURE.md` → ADRs (skim the index; 0007/0008 cover flight).
 2. Ensure GitHub account: `gh auth switch --user sarikat`.
-3. Branch: `git checkout main && git pull && git checkout -b milestone-2-flight`.
-4. Execute the plan with **superpowers:subagent-driven-development**, Chunk 1
-   first (pure sim: `PlayerBird` + `Predator`→`Influence`, 21 tests), then Chunk 2
-   (Fly-mode app layer). One implementer per chunk + spec & quality review each.
-5. Watch the **main regression risk**: the `Predator`→`Influence` refactor must
-   not change M1 God-mode behavior — the 12 existing tests guard it; also
-   playtest God mode via `playtest-capture`.
-6. Restart the dev server when you need to see it: `npm run dev` (it does NOT
-   survive a session change). Then use `.claude/skills/playtest-capture/...`.
+3. `git checkout main && git pull` then branch for the new work.
+4. Beauty is a visual/feel milestone — lean hard on `playtest-capture` and the
+   user's eye. Keep `src/sim/` pure (ADR 0001); appearance lives in `render/`.
 
-Sanity baseline right now: `npm test` = 12 passing, `npm run typecheck` clean,
-`main` == `origin/main` at `aebd10c`, working tree clean.
+Sanity baseline right now: `npm test` = 22 passing, `npm run typecheck` clean,
+working tree clean, M2 merged to `main`.
 
 ## Where things stand
 
-- **Milestone 1 complete and merged to `main`** (commit `bd83cb2`), pushed to
-  `sarikat/murmuration`: full 3D God-mode murmuration (spatial hash, InstancedMesh,
-  OrbitControls, predator sphere, live cockpit, metrics). 12 tests, typecheck clean.
-- **Milestone 2 (embodied flight) — fully designed and planned, NOT yet built.**
-  Spec + ADRs 0007/0008 + a complete TDD implementation plan are all committed on
-  `main` (commits `9a5651b`, `aebd10c`). Chosen: both-switchable role
-  (predator/peer), mouse-flight controls, third-person chase cam, free-flight
-  slice. The next action is executing that plan (see "NEXT SESSION" above).
+- **Milestone 1 complete and merged** (`bd83cb2`): full 3D God-mode murmuration
+  (spatial hash, InstancedMesh, OrbitControls, predator sphere, cockpit, metrics).
+- **Milestone 2 (embodied flight) complete and merged.** Fly a bird with the
+  flock: pure `PlayerBird` flight dynamics + `Influence` (generalized the M1
+  predator into `predator|peer`), a third-person chase camera, pointer-lock
+  flight controls, a distinct player-bird mesh, and a God↔Fly mode switch. God
+  mode is unchanged from M1 (verified: 1200 birds, pol 0.972, nnd 15.5). 22 tests
+  (added 7 playerBird + 2 influence + 1 auto-bank), typecheck clean.
+  Controls: `F` fly · click-lock mouse · mouse steer · `W`/`Shift` throttle ·
+  `Space` flap · `P` predator/peer · `Esc` god.
 - **Repo:** private GitHub `sarikat/murmuration`, remote `origin`.
-- **Tooling:** `playtest-capture` skill confirmed working for visual verification.
+- **Tooling:** `playtest-capture` skill confirmed working for God-mode capture.
+  (Fly mode needs live pointer-lock/keyboard for feel; a temporary auto-fly patch
+  can force a headless fly render for regression screenshots.)
 
 ## Roadmap after M2
 
@@ -107,3 +105,15 @@ murmuration-specific tools, when the code that needs them exists:
   PlayerBird + Predator→Influence, 21 tests; then Fly-mode app layer). Session
   paused here for a fresh start; M2 is designed + planned but not yet built.
   Resume via "NEXT SESSION — START HERE" at the top of this file.
+- 2026-08-01 — Built Milestone 2 (embodied flight) via subagent-driven
+  development. Chunk 1 (pure sim): `PlayerBird` flight dynamics + generalized
+  `Predator`→`Influence` (predator flee / peer lead); `flock.step(dt, influence?)`.
+  Chunk 2 (app layer): `FlightCamera` chase cam, pointer-lock `FlightController`,
+  `PlayerBirdRenderer`, God↔Fly `ModeManager`, main wiring + HUD. One implementer
+  per chunk + spec & quality reviews each; review fixes: dedupe volume extents +
+  auto-bank test (Ch1); key-repeat debounce, hide fly-mode predator sphere, named
+  tuning consts (Ch2). Key design: in Fly the player bird owns the `influence`
+  (aliased by reference); PredatorController is mode-guarded and influence pos/vel
+  are de-aliased on returning to God, so M1 God behavior is byte-identical.
+  22 tests green, typecheck clean; God regression pixel-clean; fly render verified
+  headless. Awaited user flight-feel playtest, then merged milestone-2-flight → main.
