@@ -61,6 +61,11 @@ const cockpit = new Cockpit(cfg, influence);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'f' || e.key === 'F') modeManager.set('fly');
   else if (e.key === 'Escape') modeManager.set('god');
+  else if (e.key === 'm' || e.key === 'M') env.environment.cycleMood();
+  else if (e.code === 'Backquote') { // ` / ~ toggles the dev HUD for a clean view
+    const hud = document.getElementById('hud');
+    if (hud) hud.style.display = hud.style.display === 'none' ? '' : 'none';
+  }
 });
 // Losing pointer lock (e.g. browser Esc) drops back to God mode.
 document.addEventListener('pointerlockchange', () => {
@@ -114,7 +119,9 @@ function frame(now: number) {
     predR.update(influence);
     god.update();
   }
-  env.renderer.render(env.scene, env.camera);
+  env.environment.update(DT);
+  flockR.setTint(env.environment.mood.flockTint);
+  env.composer.render();
 
   frames++;
   if (now - fpsAt >= 500) {
@@ -126,6 +133,7 @@ function frame(now: number) {
     cockpit.showMetrics(polarization(flock), nndCache, fps);
   }
   cockpit.showFlight(modeManager.mode, flightController.role, playerBird.speed);
+  cockpit.showMood(env.environment.moodName);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

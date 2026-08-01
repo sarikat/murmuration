@@ -34,7 +34,7 @@
   <body>
     <canvas id="scene"></canvas>
     <div id="hud">
-      <h1>Murmuration · M1 God</h1>
+      <h1>Murmuration</h1>
       <div class="stat"><span>birds</span><b id="count">—</b></div>
       <div class="stat"><span>fps</span><b id="fps">—</b></div>
       <div class="stat"><span>polarization</span><b id="pol">—</b></div>
@@ -42,6 +42,7 @@
       <div class="stat"><span>mode</span><b id="mode">god</b></div>
       <div class="stat"><span>role</span><b id="role">—</b></div>
       <div class="stat"><span>speed</span><b id="speed">—</b></div>
+      <div class="stat"><span>mood</span><b id="mood">dawn</b></div>
 
       <label>separation <span id="separationWeight-val"></span>
         <input type="range" id="separationWeight" min="0" max="4" step="0.05" value="1.7" />
@@ -62,7 +63,7 @@
         <input type="range" id="fearRadius" min="10" max="150" step="1" value="60" />
       </label>
 
-      <p style="margin-top:10px;font-size:10px;color:#6688aa;">god: drag orbit · scroll zoom · hold+drag predator · shift+scroll height<br />F fly · mouse steer · W/Shift throttle · Space flap · P predator/peer · Esc god</p>
+      <p style="margin-top:10px;font-size:10px;color:#6688aa;">god: drag orbit · scroll zoom · hold+drag predator · shift+scroll height<br />F fly · mouse steer · W/Shift throttle · Space flap · P predator/peer · Esc god<br />M mood · ~ clean view</p>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

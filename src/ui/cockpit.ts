@@ -10,6 +10,7 @@ export class Cockpit {
   private readonly mode = document.getElementById('mode')!;
   private readonly role = document.getElementById('role')!;
   private readonly speed = document.getElementById('speed')!;
+  private readonly moodEl = document.getElementById('mood');
 
   constructor(cfg: BoidsConfig, influence: Influence) {
     (['separationWeight', 'alignmentWeight', 'cohesionWeight', 'maxSpeed', 'perceptionRadius'] as NumKey[])
@@ -38,5 +39,9 @@ export class Cockpit {
     // Role + speed are only meaningful in fly mode; show a dash in god mode.
     this.role.textContent = mode === 'fly' ? role : '—';
     this.speed.textContent = mode === 'fly' ? speed.toFixed(0) : '—';
+  }
+
+  showMood(name: string): void {
+    if (this.moodEl) this.moodEl.textContent = name;
   }
 }
