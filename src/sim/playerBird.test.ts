@@ -28,9 +28,11 @@ describe('PlayerBird trajectory', () => {
   });
 
   it('clamps speed to [minSpeed, maxSpeed]', () => {
+    // Flapping every step saturates at maxSpeed (drag can't keep up).
     const fast = new PlayerBird(defaultPlayerConfig);
-    run(fast, 600, { ...zeroControl(), throttle: 1 });
+    run(fast, 600, { ...zeroControl(), flap: true });
     expect(fast.speed).toBeCloseTo(defaultPlayerConfig.maxSpeed, 5);
+    // Full reverse throttle bottoms out at the glide floor.
     const slow = new PlayerBird(defaultPlayerConfig);
     run(slow, 600, { ...zeroControl(), throttle: -1 });
     expect(slow.speed).toBeCloseTo(defaultPlayerConfig.minSpeed, 5);
@@ -41,6 +43,18 @@ describe('PlayerBird trajectory', () => {
     const before = b.speed;
     b.step(1 / 60, { ...zeroControl(), flap: true });
     expect(b.speed).toBeGreaterThan(before);
+  });
+
+  it('flap surges, then glides back down toward the floor (real-bird feel)', () => {
+    const b = new PlayerBird(defaultPlayerConfig);
+    run(b, 120, zeroControl());          // settle into a glide
+    const glide = b.speed;
+    b.step(1 / 60, { ...zeroControl(), flap: true });
+    expect(b.speed).toBeGreaterThan(glide); // the wingbeat surges forward
+    const boosted = b.speed;
+    run(b, 600, zeroControl());          // coast, no more flapping
+    expect(b.speed).toBeLessThan(boosted);  // speed bleeds off
+    expect(b.speed).toBeCloseTo(defaultPlayerConfig.minSpeed, 0); // settles to the glide floor
   });
 
   it('is deterministic for the same control stream', () => {

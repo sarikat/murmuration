@@ -14,11 +14,12 @@ export const zeroControl = (): ControlInput => ({ yaw: 0, pitch: 0, throttle: 0,
 export interface PlayerConfig {
   yawRate: number;   // rad/s at full yaw input
   pitchRate: number; // rad/s at full pitch input
-  accel: number;     // speed units/s^2 at full throttle
-  minSpeed: number;
+  accel: number;     // speed units/s^2 at full throttle (gentle sustained push)
+  dragK: number;     // per-second linear drag pulling speed back toward minSpeed
+  minSpeed: number;  // slow glide floor — the bird never stalls to a stop
   maxSpeed: number;
-  cruiseSpeed: number;
-  flapImpulse: number;
+  cruiseSpeed: number; // starting speed
+  flapImpulse: number; // one-shot speed burst per wingbeat
   maxBank: number;   // radians of visual roll at full yaw
   bankLerp: number;  // per-second bank smoothing factor
   // containment volume — shares the flock's box (single source of truth below)
@@ -26,9 +27,9 @@ export interface PlayerConfig {
 }
 
 export const defaultPlayerConfig: PlayerConfig = {
-  yawRate: 1.6, pitchRate: 1.2, accel: 120,
-  minSpeed: 60, maxSpeed: 260, cruiseSpeed: 150,
-  flapImpulse: 90, maxBank: 0.6, bankLerp: 6,
+  yawRate: 1.6, pitchRate: 1.2, accel: 55, dragK: 0.8,
+  minSpeed: 28, maxSpeed: 150, cruiseSpeed: 40,
+  flapImpulse: 50, maxBank: 0.6, bankLerp: 6,
   // Derive the volume from the flock config so the two can't silently drift.
   halfX: defaultConfig.halfX, halfY: defaultConfig.halfY, halfZ: defaultConfig.halfZ,
 };
@@ -74,6 +75,10 @@ export class PlayerBird {
 
     this.speed += c.throttle * cfg.accel * dt;
     if (c.flap) this.speed += cfg.flapImpulse;
+    // Glide drag: between wingbeats the bird bleeds speed back toward the slow
+    // glide floor (linear drag toward minSpeed). So you flap to surge forward and
+    // coast to slow down — like a real bird — instead of holding a fixed speed.
+    this.speed -= (this.speed - cfg.minSpeed) * cfg.dragK * dt;
     if (this.speed > cfg.maxSpeed) this.speed = cfg.maxSpeed;
     else if (this.speed < cfg.minSpeed) this.speed = cfg.minSpeed;
 
