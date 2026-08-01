@@ -1,5 +1,5 @@
 import { Flock, defaultConfig, type BoidsConfig } from './sim/flock';
-import { makePredator } from './sim/predator';
+import { makeInfluence } from './sim/influence';
 import { polarization } from './sim/metrics';
 import { createSceneEnv } from './render/sceneEnv';
 import { GodCamera } from './camera/godCamera';
@@ -12,15 +12,15 @@ import { Cockpit } from './ui/cockpit';
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const cfg: BoidsConfig = { ...defaultConfig };
 const flock = new Flock(cfg);
-// Use the default fearRadius as the visible sphere radius so the influence zone is clear.
-const predator = makePredator({ active: false });
+// Use the default radius as the visible sphere radius so the influence zone is clear.
+const influence = makeInfluence({ role: 'predator', active: false });
 
 const env = createSceneEnv(canvas, cfg);
 const god = new GodCamera(env.camera, canvas);
 const flockR = new FlockRenderer(env.scene, cfg.count);
-const predR = new PredatorRenderer(env.scene, predator.fearRadius);
-new PredatorController(canvas, env.camera, predator, cfg.halfY);
-const cockpit = new Cockpit(cfg, predator);
+const predR = new PredatorRenderer(env.scene, influence.radius);
+new PredatorController(canvas, env.camera, influence, cfg.halfY);
+const cockpit = new Cockpit(cfg, influence);
 
 // Minimal ModeManager wiring: 'h' key attempts hawk mode (logs stub message).
 const modes = new ModeManager((m) => { console.info('Mode changed to', m); });
@@ -34,7 +34,7 @@ resize();
 
 // Optional warmup: advance the sim N steps before the first render (for screenshots).
 const warmup = parseInt(new URLSearchParams(location.search).get('warmup') ?? '0', 10);
-for (let s = 0; s < warmup; s++) flock.step(1 / 60, predator);
+for (let s = 0; s < warmup; s++) flock.step(1 / 60, influence);
 
 const DT = 1 / 60;
 let last = performance.now();
@@ -47,9 +47,9 @@ let nndCache = 0;
 function frame(now: number) {
   acc += Math.min(0.1, (now - last) / 1000);
   last = now;
-  while (acc >= DT) { flock.step(DT, predator); acc -= DT; }
+  while (acc >= DT) { flock.step(DT, influence); acc -= DT; }
   flockR.update(flock);
-  predR.update(predator);
+  predR.update(influence);
   god.update();
   env.renderer.render(env.scene, env.camera);
 

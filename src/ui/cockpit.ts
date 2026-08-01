@@ -1,5 +1,5 @@
 import type { BoidsConfig } from '../sim/flock';
-import type { Predator } from '../sim/predator';
+import type { Influence } from '../sim/influence';
 
 type NumKey = 'separationWeight' | 'alignmentWeight' | 'cohesionWeight' | 'maxSpeed' | 'perceptionRadius';
 
@@ -8,10 +8,10 @@ export class Cockpit {
   private readonly nnd = document.getElementById('nnd')!;
   private readonly fps = document.getElementById('fps')!;
 
-  constructor(cfg: BoidsConfig, predator: Predator) {
+  constructor(cfg: BoidsConfig, influence: Influence) {
     (['separationWeight', 'alignmentWeight', 'cohesionWeight', 'maxSpeed', 'perceptionRadius'] as NumKey[])
       .forEach((k) => this.bind(k, (v) => { (cfg[k] as number) = v; }));
-    this.bind('fearRadius', (v) => { predator.fearRadius = v; });
+    this.bind('fearRadius', (v) => { influence.radius = v; });
     document.getElementById('count')!.textContent = String(cfg.count);
   }
 

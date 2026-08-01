@@ -1,6 +1,6 @@
 import { mulberry32 } from './rng';
 import { SpatialHash } from './spatialHash';
-import type { Predator } from './predator';
+import type { Influence } from './influence';
 
 export interface BoidsConfig {
   count: number;
@@ -70,7 +70,7 @@ export class Flock {
 
   get count(): number { return this.n; }
 
-  step(dt: number, predator?: Predator): void {
+  step(dt: number, influence?: Influence): void {
     const c = this.cfg;
     const sepSq = c.separationRadius * c.separationRadius;
     this.hash.rebuild(this.posX, this.posY, this.posZ, this.n);
@@ -111,14 +111,22 @@ export class Flock {
         ax += s.x * c.separationWeight; ay += s.y * c.separationWeight; az += s.z * c.separationWeight;
       }
 
-      // predator flee
-      if (predator && predator.active) {
-        const dx = xi - predator.pos.x, dy = yi - predator.pos.y, dz = zi - predator.pos.z;
+      // influence (predator flees; peer leads) — replaces the M1 predator block
+      if (influence && influence.active) {
+        const dx = xi - influence.pos.x, dy = yi - influence.pos.y, dz = zi - influence.pos.z;
         const d2 = dx * dx + dy * dy + dz * dz;
-        const fr2 = predator.fearRadius * predator.fearRadius;
-        if (d2 < fr2 && d2 > 0) {
-          const s = steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce);
-          ax += s.x * predator.fleeWeight; ay += s.y * predator.fleeWeight; az += s.z * predator.fleeWeight;
+        const r2 = influence.radius * influence.radius;
+        if (d2 < r2 && d2 > 0) {
+          if (influence.role === 'predator') {
+            const s = steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce); // away from influence
+            ax += s.x * influence.weight; ay += s.y * influence.weight; az += s.z * influence.weight;
+          } else { // 'peer' — align toward its velocity + cohere toward its position
+            const sa = steer(influence.vel.x, influence.vel.y, influence.vel.z, vx, vy, vz, c.maxSpeed, c.maxForce);
+            const sc = steer(-dx, -dy, -dz, vx, vy, vz, c.maxSpeed, c.maxForce); // toward influence.pos
+            ax += (sa.x + sc.x) * influence.weight;
+            ay += (sa.y + sc.y) * influence.weight;
+            az += (sa.z + sc.z) * influence.weight;
+          }
         }
       }
 

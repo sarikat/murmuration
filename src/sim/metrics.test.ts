@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Flock, defaultConfig } from './flock';
-import { makePredator } from './predator';
+import { makeInfluence } from './influence';
 import { polarization, meanNearestNeighborDistance } from './metrics';
 
 describe('polarization (3D)', () => {
@@ -26,7 +26,7 @@ describe('predator disturbs the flock', () => {
 
     const scared = new Flock({ ...defaultConfig, count: 500, seed: 5 });
     for (let s = 0; s < 600; s++) scared.step(1 / 60);
-    const pred = makePredator({ active: true, fearRadius: 120, fleeWeight: 4, pos: { x: 0, y: 0, z: 0 } });
+    const pred = makeInfluence({ active: true, role: 'predator', radius: 120, weight: 4, pos: { x: 0, y: 0, z: 0 } });
     for (let s = 0; s < 150; s++) scared.step(1 / 60, pred);
 
     expect(meanNearestNeighborDistance(scared)).toBeGreaterThan(calm);

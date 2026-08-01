@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Predator } from '../sim/predator';
+import type { Influence } from '../sim/influence';
 
 // Maps the cursor onto a horizontal plane (y = height) inside the volume.
 // Scroll wheel (with Shift) raises/lowers the plane. Left-drag activates flee.
@@ -13,12 +13,12 @@ export class PredatorController {
   constructor(
     private dom: HTMLElement,
     private camera: THREE.Camera,
-    private predator: Predator,
+    private influence: Influence,
     private halfY: number,
   ) {
     dom.addEventListener('pointermove', this.onMove);
-    dom.addEventListener('pointerdown', () => { this.predator.active = true; });
-    window.addEventListener('pointerup', () => { this.predator.active = false; });
+    dom.addEventListener('pointerdown', () => { this.influence.active = true; });
+    window.addEventListener('pointerup', () => { this.influence.active = false; });
     dom.addEventListener('wheel', this.onWheel, { passive: false });
   }
 
@@ -29,9 +29,9 @@ export class PredatorController {
     this.ray.setFromCamera(this.ndc, this.camera as THREE.PerspectiveCamera);
     this.plane.constant = -this.height; // plane y = height
     if (this.ray.ray.intersectPlane(this.plane, this.hit)) {
-      this.predator.pos.x = this.hit.x;
-      this.predator.pos.y = this.height;
-      this.predator.pos.z = this.hit.z;
+      this.influence.pos.x = this.hit.x;
+      this.influence.pos.y = this.height;
+      this.influence.pos.z = this.hit.z;
     }
   };
 
