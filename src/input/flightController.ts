@@ -8,7 +8,7 @@ export class FlightController {
   private _role: 'predator' | 'peer' = 'predator';
   private keys = new Set<string>();
 
-  constructor(private readonly dom: HTMLElement, private readonly sensitivity = 0.06) {
+  constructor(private readonly dom: HTMLElement, private readonly sensitivity = 0.13) {
     dom.addEventListener('click', () => { if (document.pointerLockElement !== dom) dom.requestPointerLock(); });
     document.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('keydown', this.onKeyDown);

@@ -2,6 +2,11 @@ import { mulberry32 } from './rng';
 import { SpatialHash } from './spatialHash';
 import type { Influence } from './influence';
 
+// Interim peer-mode fraction: how much a peer's positional cohesion counts vs.
+// its heading alignment. Kept low so leading the flock doesn't collapse it into
+// a ball. Milestone 3 (ADR 0009) replaces this with spacing-preserving dynamics.
+const PEER_COHESION = 0.15;
+
 export interface BoidsConfig {
   count: number;
   halfX: number; halfY: number; halfZ: number; // half-extents of the volume (centered at origin)
@@ -120,12 +125,15 @@ export class Flock {
           if (influence.role === 'predator') {
             const s = steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce); // away from influence
             ax += s.x * influence.weight; ay += s.y * influence.weight; az += s.z * influence.weight;
-          } else { // 'peer' — align toward its velocity + cohere toward its position
+          } else { // 'peer' — you lead: the flock mainly ALIGNS to your heading
+            // (that is the influence), with only a light pull toward your position
+            // so it follows without collapsing into a ball on you. Richer,
+            // spacing-preserving peer dynamics are Milestone 3 (ADR 0009).
             const sa = steer(influence.vel.x, influence.vel.y, influence.vel.z, vx, vy, vz, c.maxSpeed, c.maxForce);
             const sc = steer(-dx, -dy, -dz, vx, vy, vz, c.maxSpeed, c.maxForce); // toward influence.pos
-            ax += (sa.x + sc.x) * influence.weight;
-            ay += (sa.y + sc.y) * influence.weight;
-            az += (sa.z + sc.z) * influence.weight;
+            ax += (sa.x + sc.x * PEER_COHESION) * influence.weight;
+            ay += (sa.y + sc.y * PEER_COHESION) * influence.weight;
+            az += (sa.z + sc.z * PEER_COHESION) * influence.weight;
           }
         }
       }
