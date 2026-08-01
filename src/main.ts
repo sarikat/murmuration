@@ -13,6 +13,11 @@ import { PredatorController } from './input/predatorController';
 import { FlightController } from './input/flightController';
 import { Cockpit } from './ui/cockpit';
 
+// Fly-mode influence tuning: as a predator the player pushes birds away over a
+// tighter zone; as a peer it leads them over a wider, gentler one.
+const FLY_RADIUS = { predator: 90, peer: 200 } as const;
+const FLY_WEIGHT = { predator: 4, peer: 2.5 } as const;
+
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const cfg: BoidsConfig = { ...defaultConfig };
 const flock = new Flock(cfg);
@@ -90,8 +95,8 @@ function frame(now: number) {
       influence.role = flightController.role;
       influence.pos = playerBird.pos;
       influence.vel = playerBird.vel;
-      influence.radius = flightController.role === 'peer' ? 200 : 90;
-      influence.weight = flightController.role === 'peer' ? 2.5 : 4;
+      influence.radius = FLY_RADIUS[flightController.role];
+      influence.weight = FLY_WEIGHT[flightController.role];
       flock.step(DT, influence);
       flightCamera.update(playerBird, DT);
     } else {
@@ -100,10 +105,13 @@ function frame(now: number) {
     acc -= DT;
   }
   flockR.update(flock);
-  predR.update(influence);
   if (modeManager.mode === 'fly') {
+    // In fly mode the influence rides the player bird; don't draw the red
+    // predator sphere on top of them (it's the God-mode drag cursor).
+    predR.setVisible(false);
     playerBirdRenderer.update(playerBird);
   } else {
+    predR.update(influence);
     god.update();
   }
   env.renderer.render(env.scene, env.camera);

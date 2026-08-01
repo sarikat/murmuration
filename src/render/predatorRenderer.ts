@@ -9,6 +9,8 @@ export class PredatorRenderer {
     this.mesh = new THREE.Mesh(geom, mat);
     scene.add(this.mesh);
   }
+  setVisible(v: boolean): void { this.mesh.visible = v; }
+
   update(inf: Influence): void {
     this.mesh.visible = inf.active;
     this.mesh.position.set(inf.pos.x, inf.pos.y, inf.pos.z);

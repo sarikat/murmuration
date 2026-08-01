@@ -26,6 +26,7 @@ export class FlightController {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat) return; // ignore OS key-repeat so held keys don't re-fire toggles/flaps
     this.keys.add(e.code);
     if (e.code === 'Space') this.flapQueued = true;
     if (e.code === 'KeyP') this._role = this._role === 'predator' ? 'peer' : 'predator';
