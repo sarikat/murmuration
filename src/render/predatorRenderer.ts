@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Predator } from '../sim/predator';
+import type { Influence } from '../sim/influence';
 
 export class PredatorRenderer {
   private readonly mesh: THREE.Mesh;
@@ -9,8 +9,10 @@ export class PredatorRenderer {
     this.mesh = new THREE.Mesh(geom, mat);
     scene.add(this.mesh);
   }
-  update(pred: Predator): void {
-    this.mesh.visible = pred.active;
-    this.mesh.position.set(pred.pos.x, pred.pos.y, pred.pos.z);
+  setVisible(v: boolean): void { this.mesh.visible = v; }
+
+  update(inf: Influence): void {
+    this.mesh.visible = inf.active;
+    this.mesh.position.set(inf.pos.x, inf.pos.y, inf.pos.z);
   }
 }

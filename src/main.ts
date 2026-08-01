@@ -1,31 +1,70 @@
 import { Flock, defaultConfig, type BoidsConfig } from './sim/flock';
-import { makePredator } from './sim/predator';
+import { makeInfluence } from './sim/influence';
 import { polarization } from './sim/metrics';
+import { PlayerBird, defaultPlayerConfig } from './sim/playerBird';
 import { createSceneEnv } from './render/sceneEnv';
 import { GodCamera } from './camera/godCamera';
+import { FlightCamera } from './camera/flightCamera';
 import { FlockRenderer } from './render/flockRenderer';
 import { PredatorRenderer } from './render/predatorRenderer';
+import { PlayerBirdRenderer } from './render/playerBirdRenderer';
 import { ModeManager } from './camera/modeManager';
 import { PredatorController } from './input/predatorController';
+import { FlightController } from './input/flightController';
 import { Cockpit } from './ui/cockpit';
+
+// Fly-mode influence tuning: as a predator the player pushes birds away over a
+// tighter zone; as a peer it leads them over a wider, gentler one.
+const FLY_RADIUS = { predator: 90, peer: 200 } as const;
+const FLY_WEIGHT = { predator: 4, peer: 2.5 } as const;
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const cfg: BoidsConfig = { ...defaultConfig };
 const flock = new Flock(cfg);
-// Use the default fearRadius as the visible sphere radius so the influence zone is clear.
-const predator = makePredator({ active: false });
+// Use the default radius as the visible sphere radius so the influence zone is clear.
+const influence = makeInfluence({ role: 'predator', active: false });
 
 const env = createSceneEnv(canvas, cfg);
 const god = new GodCamera(env.camera, canvas);
+const flightCamera = new FlightCamera(env.camera);
 const flockR = new FlockRenderer(env.scene, cfg.count);
-const predR = new PredatorRenderer(env.scene, predator.fearRadius);
-new PredatorController(canvas, env.camera, predator, cfg.halfY);
-const cockpit = new Cockpit(cfg, predator);
+const predR = new PredatorRenderer(env.scene, influence.radius);
+const playerBird = new PlayerBird(defaultPlayerConfig);
+const playerBirdRenderer = new PlayerBirdRenderer(env.scene);
+playerBirdRenderer.setVisible(false);
 
-// Minimal ModeManager wiring: 'h' key attempts hawk mode (logs stub message).
-const modes = new ModeManager((m) => { console.info('Mode changed to', m); });
+const flightController = new FlightController(canvas);
+
+// God↔Fly switch. On mode change, hand off camera/controls and influence ownership.
+const modeManager = new ModeManager((m) => {
+  if (m === 'fly') {
+    playerBirdRenderer.setVisible(true);
+    god.controls.enabled = false;
+    influence.active = true;
+  } else {
+    playerBirdRenderer.setVisible(false);
+    god.controls.enabled = true;
+    // Restore God-mode influence exactly as M1: inactive until the drag controller re-arms it.
+    // Reset pos/vel to fresh objects so we no longer alias the player bird's vectors
+    // (fly mode assigns influence.pos = playerBird.pos by reference).
+    influence.active = false;
+    influence.role = 'predator';
+    influence.pos = { x: 0, y: 0, z: 0 };
+    influence.vel = { x: 0, y: 0, z: 0 };
+  }
+});
+
+// The predator drag controls are inert in fly mode (the player bird owns the influence there).
+new PredatorController(canvas, env.camera, influence, cfg.halfY, () => modeManager.mode === 'god');
+const cockpit = new Cockpit(cfg, influence);
+
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'h' || e.key === 'H') modes.set('hawk');
+  if (e.key === 'f' || e.key === 'F') modeManager.set('fly');
+  else if (e.key === 'Escape') modeManager.set('god');
+});
+// Losing pointer lock (e.g. browser Esc) drops back to God mode.
+document.addEventListener('pointerlockchange', () => {
+  if (!flightController.isLocked && modeManager.mode === 'fly') modeManager.set('god');
 });
 
 function resize() { env.resize(window.innerWidth, window.innerHeight); }
@@ -34,7 +73,7 @@ resize();
 
 // Optional warmup: advance the sim N steps before the first render (for screenshots).
 const warmup = parseInt(new URLSearchParams(location.search).get('warmup') ?? '0', 10);
-for (let s = 0; s < warmup; s++) flock.step(1 / 60, predator);
+for (let s = 0; s < warmup; s++) flock.step(1 / 60, influence);
 
 const DT = 1 / 60;
 let last = performance.now();
@@ -47,10 +86,34 @@ let nndCache = 0;
 function frame(now: number) {
   acc += Math.min(0.1, (now - last) / 1000);
   last = now;
-  while (acc >= DT) { flock.step(DT, predator); acc -= DT; }
+  while (acc >= DT) {
+    if (modeManager.mode === 'fly') {
+      const c = flightController.sample();
+      playerBird.step(DT, c);
+      // The player bird governs the influence each fixed step (before flock.step reads it).
+      influence.active = true;
+      influence.role = flightController.role;
+      influence.pos = playerBird.pos;
+      influence.vel = playerBird.vel;
+      influence.radius = FLY_RADIUS[flightController.role];
+      influence.weight = FLY_WEIGHT[flightController.role];
+      flock.step(DT, influence);
+      flightCamera.update(playerBird, DT);
+    } else {
+      flock.step(DT, influence);
+    }
+    acc -= DT;
+  }
   flockR.update(flock);
-  predR.update(predator);
-  god.update();
+  if (modeManager.mode === 'fly') {
+    // In fly mode the influence rides the player bird; don't draw the red
+    // predator sphere on top of them (it's the God-mode drag cursor).
+    predR.setVisible(false);
+    playerBirdRenderer.update(playerBird);
+  } else {
+    predR.update(influence);
+    god.update();
+  }
   env.renderer.render(env.scene, env.camera);
 
   frames++;
@@ -62,6 +125,7 @@ function frame(now: number) {
     nndCache = nndSubset(flock, Math.min(400, flock.count));
     cockpit.showMetrics(polarization(flock), nndCache, fps);
   }
+  cockpit.showFlight(modeManager.mode, flightController.role, playerBird.speed);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
