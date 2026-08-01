@@ -75,6 +75,8 @@ export class Environment {
     this.ambient.intensity = m.ambient.intensity;
     this.key.color.setHex(m.key.color);
     this.key.intensity = m.key.intensity;
+    // Push the directional light far out along the sun direction (direction is
+    // what matters for a DirectionalLight; 1000 keeps it well outside the volume).
     this.key.position.copy(this.sky.sun).multiplyScalar(1000);
     this.clouds.setTint(m.key.color);
   }

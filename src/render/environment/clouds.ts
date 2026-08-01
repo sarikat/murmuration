@@ -44,8 +44,8 @@ export class CloudField {
         opacity: 0.35 + Math.random() * 0.35, color: 0xffffff,
       });
       const sprite = new THREE.Sprite(mat);
-      const scale = 180 + Math.random() * 320;
-      sprite.scale.set(scale, scale * 0.6, 1);
+      const scale = 180 + Math.random() * 320; // big, soft puffs (world units)
+      sprite.scale.set(scale, scale * 0.6, 1); // wider than tall — cloud-shaped
       sprite.position.set(
         (Math.random() * 2 - 1) * this.spanX,
         halfY * (0.6 + Math.random() * 1.4),          // mostly above the flock
@@ -64,6 +64,7 @@ export class CloudField {
 
   update(dt: number): void {
     for (const c of this.clouds) {
+      // Speeds are always positive, so only the +X edge needs wrapping.
       c.sprite.position.x += c.speed * dt;
       if (c.sprite.position.x > this.spanX) c.sprite.position.x = -this.spanX;
     }
