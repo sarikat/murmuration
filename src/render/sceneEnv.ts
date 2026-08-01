@@ -25,7 +25,7 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // filmic response for the sky HDR range
-  renderer.toneMappingExposure = 0.6;
+  renderer.toneMappingExposure = 0.42; // pulled back so bright moods don't blow out (calm, not glary)
 
   // The environment owns sky, clouds, fog, and lights (mood-driven).
   const environment = new Environment(scene, cfg.halfX, cfg.halfY, cfg.halfZ);
@@ -45,7 +45,9 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
   // Bloom composer for the soft sun/atmosphere glow.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.5, 0.85); // strength, radius, threshold
+  // Soft glow: a gentle strength + a high threshold so only the sun disc blooms,
+  // not the whole bright sky (which read as an overexposed wash before).
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.6, 0.95); // strength, radius, threshold
   composer.addPass(bloom);
 
   return {
