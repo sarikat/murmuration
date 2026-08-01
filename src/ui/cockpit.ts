@@ -7,6 +7,9 @@ export class Cockpit {
   private readonly pol = document.getElementById('pol')!;
   private readonly nnd = document.getElementById('nnd')!;
   private readonly fps = document.getElementById('fps')!;
+  private readonly mode = document.getElementById('mode')!;
+  private readonly role = document.getElementById('role')!;
+  private readonly speed = document.getElementById('speed')!;
 
   constructor(cfg: BoidsConfig, influence: Influence) {
     (['separationWeight', 'alignmentWeight', 'cohesionWeight', 'maxSpeed', 'perceptionRadius'] as NumKey[])
@@ -28,5 +31,12 @@ export class Cockpit {
     this.pol.textContent = polarization.toFixed(3);
     this.nnd.textContent = nnDist.toFixed(1);
     this.fps.textContent = String(fps);
+  }
+
+  showFlight(mode: 'god' | 'fly', role: 'predator' | 'peer', speed: number): void {
+    this.mode.textContent = mode;
+    // Role + speed are only meaningful in fly mode; show a dash in god mode.
+    this.role.textContent = mode === 'fly' ? role : '—';
+    this.speed.textContent = mode === 'fly' ? speed.toFixed(0) : '—';
   }
 }
