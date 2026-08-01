@@ -32,6 +32,11 @@ describe('sunPosition', () => {
   it('rises as elevation increases (y grows)', () => {
     expect(sunPosition(60, 0).y).toBeGreaterThan(sunPosition(10, 0).y);
   });
+  it('maps azimuth into the x/z plane (90deg -> +x)', () => {
+    const p = sunPosition(0, 90);
+    expect(p.x).toBeCloseTo(1, 6);
+    expect(p.z).toBeCloseTo(0, 6);
+  });
 });
 
 describe('lerpColor', () => {
@@ -42,6 +47,10 @@ describe('lerpColor', () => {
   it('blends channels at t=0.5', () => {
     // 0x000000 -> 0x204060 midpoint is 0x102030
     expect(lerpColor(0x000000, 0x204060, 0.5)).toBe(0x102030);
+  });
+  it('clamps t outside [0,1] to the endpoints', () => {
+    expect(lerpColor(0x102030, 0x405060, -1)).toBe(0x102030);
+    expect(lerpColor(0x102030, 0x405060, 2)).toBe(0x405060);
   });
 });
 
@@ -56,6 +65,10 @@ describe('lerpMood', () => {
     expect(m.sky.elevation).toBeCloseTo((a.sky.elevation + b.sky.elevation) / 2, 6);
     expect(m.fog.near).toBeCloseTo((a.fog.near + b.fog.near) / 2, 6);
   });
+  it('flips the reported name at the t=0.5 boundary', () => {
+    expect(lerpMood(a, b, 0.499).name).toBe(a.name);
+    expect(lerpMood(a, b, 0.5).name).toBe(b.name);
+  });
 });
 
 describe('crossfadeT', () => {
@@ -67,6 +80,7 @@ describe('crossfadeT', () => {
   });
   it('treats a zero/negative duration as an instant switch', () => {
     expect(crossfadeT(0, 0)).toBe(1);
+    expect(crossfadeT(1, -2)).toBe(1);
   });
 });
 

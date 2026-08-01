@@ -63,8 +63,9 @@ const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
 /** Per-channel linear blend of two 0xRRGGBB colours; returns a 0xRRGGBB int. */
 export function lerpColor(a: number, b: number, t: number): number {
   const k = clamp01(t);
-  const ar = (a >> 16) & 0xff, ag = (a >> 8) & 0xff, ab = a & 0xff;
-  const br = (b >> 16) & 0xff, bg = (b >> 8) & 0xff, bb = b & 0xff;
+  // `>>>` masks the inputs as unsigned 0xRRGGBB (callers pass MOODS presets).
+  const ar = (a >>> 16) & 0xff, ag = (a >>> 8) & 0xff, ab = a & 0xff;
+  const br = (b >>> 16) & 0xff, bg = (b >>> 8) & 0xff, bb = b & 0xff;
   const r = Math.round(ar + (br - ar) * k);
   const g = Math.round(ag + (bg - ag) * k);
   const bl = Math.round(ab + (bb - ab) * k);
