@@ -32,4 +32,9 @@ export class FlockRenderer {
     }
     this.mesh.instanceMatrix.needsUpdate = true;
   }
+
+  /** Shift the flock's base colour toward `hex` so birds read against bright skies. */
+  setTint(hex: number): void {
+    (this.mesh.material as THREE.MeshStandardMaterial).color.setHex(hex);
+  }
 }

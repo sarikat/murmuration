@@ -6,3 +6,6 @@ dist/
 playwright-report/
 test-results/
 *.log
+
+# Brainstorm visual companion (local mockups)
+.superpowers/

@@ -8,20 +8,32 @@ _Last updated: 2026-08-01_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**Goal:** the **beauty pass** — make flight gorgeous. M2 (embodied flight) is
-built and merged. Next is skybox/atmosphere/lighting + varied, animated bird
-species + backdrops (see Roadmap #1). Brainstorm direction first, then ADR + plan
-before building (the M1/M2 rhythm: design → ADR → TDD plan → subagent execution).
+**Goal:** pick the next milestone. Two are designed & ready:
+- **Milestone 3 — Peer behaviour** (ADR 0009 + spec): make peer mode *influence
+  without convergence* (it still eventually collapses — user OK'd deferring). Has
+  a design; needs a TDD plan → build.
+- **Audio** or **Night/Storms** weather moods — both saved as future milestones.
+Or a **vibe-tuning pass** on the beauty environment (see below) if the user wants
+the moods richer before moving on.
+
+The **beauty pass is built** (on branch `beauty-pass-environment`, NOT yet merged
+— awaiting the user's vibe sign-off). If they're happy, merge it first:
+`gh auth switch --user sarikat`, then finish `beauty-pass-environment` → `main`.
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
-   `docs/ARCHITECTURE.md` → ADRs (skim the index; 0007/0008 cover flight).
-2. Ensure GitHub account: `gh auth switch --user sarikat`.
-3. `git checkout main && git pull` then branch for the new work.
-4. Beauty is a visual/feel milestone — lean hard on `playtest-capture` and the
-   user's eye. Keep `src/sim/` pure (ADR 0001); appearance lives in `render/`.
+   `docs/ARCHITECTURE.md` → ADRs (skim; 0009 peer, 0010 beauty are newest).
+2. Keep `src/sim/` pure (ADR 0001); appearance lives in `render/`.
 
-Sanity baseline right now: `npm test` = 22 passing, `npm run typecheck` clean,
-working tree clean, M2 merged to `main`.
+Sanity baseline: `npm test` = 37 passing, `npm run typecheck` clean, working tree
+clean. `main` is at the M2 merge; `beauty-pass-environment` has the beauty pass.
+
+**Beauty vibe-tuning knobs** (if the user wants the moods richer/less hazy — all
+in `src/render/`): mood presets `src/render/environment/moods.ts` (turbidity,
+rayleigh, elevation → sky colour + saturation; `flockTint` → bird darkness);
+`sceneEnv.ts` `toneMappingExposure` (0.42) + `UnrealBloomPass(strength 0.35,
+radius 0.6, threshold 0.95)`. The three.js `Sky` reads pale near the horizon at
+low sun — richer dawn/dusk colour comes from higher rayleigh / different elevation
+or a gradient overlay.
 
 ## Where things stand
 
@@ -39,10 +51,19 @@ working tree clean, M2 merged to `main`.
   snappier steer sensitivity.
   Controls: `F` fly · click-lock mouse · mouse steer · `W`/`Shift` throttle ·
   `Space` flap · `P` predator/peer · `Esc` god.
+- **Beauty pass (environment) — BUILT, on `beauty-pass-environment`, not yet
+  merged** (awaiting the user's vibe sign-off). Three moods (dawn/golden/dusk)
+  cycled with `M` and a 2s crossfade; procedural three.js `Sky`; drifting
+  billboard clouds (procedural sprite — clone-safe, no asset file); soft bloom;
+  per-mood fog/lights + a flock tint so birds read on bright skies; `` ` ``/`~`
+  clean-view toggle hides the dev HUD; HUD shows the current mood. Render-only —
+  sim untouched, 37 tests green. Pure mood/crossfade math is unit-tested
+  (`moods.ts`). Built via subagent-driven dev (3 chunks, spec+quality review
+  each). Bloom/exposure tuned down so bright moods glow softly, not blow out.
 - **Repo:** private GitHub `sarikat/murmuration`, remote `origin`.
-- **Tooling:** `playtest-capture` skill confirmed working for God-mode capture.
-  (Fly mode needs live pointer-lock/keyboard for feel; a temporary auto-fly patch
-  can force a headless fly render for regression screenshots.)
+- **Tooling:** `playtest-capture` skill works for God-mode capture. For fly mode
+  or a specific mood, a temporary patch forces the state before a headless
+  screenshot (`?mood=N` cycling; auto-fly loop) — always reverted after.
 
 ## Roadmap after M2
 
@@ -96,7 +117,10 @@ murmuration-specific tools, when the code that needs them exists:
   `--headless=new --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`
   and load `http://localhost:5173/?warmup=2500` to capture an already-organized
   flock. Plain `--disable-gpu` gives no WebGL context; virtual-time-budget does
-  NOT advance the rAF sim, which is why `?warmup=N` exists.
+  NOT advance the rAF sim, which is why `?warmup=N` exists. `capture.sh` only
+  passes `?warmup`; to screenshot a specific mood, invoke Chrome directly with
+  `?warmup=2500&mood=N` (needs the temporary `?mood=N` patch in main.ts — revert
+  it after).
 
 ## Log (append-only)
 
@@ -141,3 +165,22 @@ murmuration-specific tools, when the code that needs them exists:
   alignment-dominant peer (light 0.15 cohesion) and **designed Milestone 3 (peer
   behavior)**: ADR 0009 + spec, goal "influence without convergence"; (4) bumped
   flight steer sensitivity. 23 tests green, typecheck clean.
+- 2026-08-01 — Merged milestone-2-flight → main (def384d), pushed. Audited the
+  feature set (no bloat; dev cockpit is the one thing clashing with the vibe —
+  quarantined behind the beauty pass's clean-view toggle). Brainstormed the
+  **beauty pass** (environment atmosphere) with the visual companion: chose 3
+  selectable moods (dawn/golden/dusk) + crossfade, billboard clouds, procedural
+  sky + bloom, clean-view toggle; deferred audio, Night/Storms, fly-through
+  clouds, bird visuals. Recorded ADR 0010 + design spec, wrote + reviewed the TDD
+  plan.
+- 2026-08-01 — Built the beauty pass via subagent-driven dev (branch
+  `beauty-pass-environment`, 3 chunks + spec/quality review each). Ch1: pure
+  `moods.ts` (presets + sun/colour/crossfade math, 14 tests). Ch2: `sky.ts`,
+  `clouds.ts` (procedural sprite), `environment.ts` (crossfade orchestrator),
+  slim `sceneEnv.ts` + bloom composer. Ch3: `main.ts` wiring (composer render,
+  `environment.update`, `M` cycle, `` ` `` clean-view, flock tint), cockpit mood
+  readout, `index.html`. Review fixes: pin clamp/azimuth/name-flip tests + mask
+  lerpColor (Ch1); comment tuning constants (Ch2). Tuned bloom/exposure down so
+  bright moods glow softly. 37 tests green, typecheck clean, sim untouched;
+  verified all 3 moods headless. **Not merged — awaiting user vibe sign-off**
+  (moods currently read a bit hazy; tuning knobs noted at the top of this file).

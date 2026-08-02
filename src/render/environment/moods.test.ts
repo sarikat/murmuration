@@ -1,0 +1,92 @@
+// src/render/environment/moods.test.ts
+import { describe, it, expect } from 'vitest';
+import {
+  MOODS, sunPosition, lerpColor, lerpMood, crossfadeT, nextMoodIndex, type Mood,
+} from './moods';
+
+describe('MOODS presets', () => {
+  it('has exactly dawn, golden, dusk in order', () => {
+    expect(MOODS.map((m) => m.name)).toEqual(['dawn', 'golden', 'dusk']);
+  });
+  it('every mood is fully specified (no NaN, sane fog ordering)', () => {
+    for (const m of MOODS) {
+      expect(Number.isFinite(m.sky.elevation)).toBe(true);
+      expect(Number.isFinite(m.sky.azimuth)).toBe(true);
+      expect(m.fog.near).toBeLessThan(m.fog.far);
+      expect(m.key.intensity).toBeGreaterThan(0);
+      expect(m.flockTint).toBeGreaterThanOrEqual(0);
+      expect(m.flockTint).toBeLessThanOrEqual(0xffffff);
+    }
+  });
+});
+
+describe('sunPosition', () => {
+  it('is a unit vector (radius 1) matching three\'s spherical convention', () => {
+    const p = sunPosition(0, 0); // horizon, azimuth 0
+    const len = Math.hypot(p.x, p.y, p.z);
+    expect(len).toBeCloseTo(1, 6);
+    // elevation 0 -> phi 90deg -> y ~ 0; azimuth 0 -> z = +1
+    expect(p.y).toBeCloseTo(0, 6);
+    expect(p.z).toBeCloseTo(1, 6);
+  });
+  it('rises as elevation increases (y grows)', () => {
+    expect(sunPosition(60, 0).y).toBeGreaterThan(sunPosition(10, 0).y);
+  });
+  it('maps azimuth into the x/z plane (90deg -> +x)', () => {
+    const p = sunPosition(0, 90);
+    expect(p.x).toBeCloseTo(1, 6);
+    expect(p.z).toBeCloseTo(0, 6);
+  });
+});
+
+describe('lerpColor', () => {
+  it('returns the endpoints at t=0 and t=1', () => {
+    expect(lerpColor(0x000000, 0xffffff, 0)).toBe(0x000000);
+    expect(lerpColor(0x000000, 0xffffff, 1)).toBe(0xffffff);
+  });
+  it('blends channels at t=0.5', () => {
+    // 0x000000 -> 0x204060 midpoint is 0x102030
+    expect(lerpColor(0x000000, 0x204060, 0.5)).toBe(0x102030);
+  });
+  it('clamps t outside [0,1] to the endpoints', () => {
+    expect(lerpColor(0x102030, 0x405060, -1)).toBe(0x102030);
+    expect(lerpColor(0x102030, 0x405060, 2)).toBe(0x405060);
+  });
+});
+
+describe('lerpMood', () => {
+  const a: Mood = MOODS[0], b: Mood = MOODS[2];
+  it('returns a at t=0 and b at t=1 (by value)', () => {
+    expect(lerpMood(a, b, 0).sky.elevation).toBeCloseTo(a.sky.elevation, 6);
+    expect(lerpMood(a, b, 1).fog.far).toBeCloseTo(b.fog.far, 6);
+  });
+  it('interpolates numeric fields at the midpoint', () => {
+    const m = lerpMood(a, b, 0.5);
+    expect(m.sky.elevation).toBeCloseTo((a.sky.elevation + b.sky.elevation) / 2, 6);
+    expect(m.fog.near).toBeCloseTo((a.fog.near + b.fog.near) / 2, 6);
+  });
+  it('flips the reported name at the t=0.5 boundary', () => {
+    expect(lerpMood(a, b, 0.499).name).toBe(a.name);
+    expect(lerpMood(a, b, 0.5).name).toBe(b.name);
+  });
+});
+
+describe('crossfadeT', () => {
+  it('clamps to [0,1] over the duration', () => {
+    expect(crossfadeT(0, 2)).toBe(0);
+    expect(crossfadeT(1, 2)).toBeCloseTo(0.5, 6);
+    expect(crossfadeT(2, 2)).toBe(1);
+    expect(crossfadeT(5, 2)).toBe(1);
+  });
+  it('treats a zero/negative duration as an instant switch', () => {
+    expect(crossfadeT(0, 0)).toBe(1);
+    expect(crossfadeT(1, -2)).toBe(1);
+  });
+});
+
+describe('nextMoodIndex', () => {
+  it('wraps around the mood list', () => {
+    expect(nextMoodIndex(0, MOODS.length)).toBe(1);
+    expect(nextMoodIndex(MOODS.length - 1, MOODS.length)).toBe(0);
+  });
+});
