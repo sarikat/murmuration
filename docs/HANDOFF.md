@@ -8,32 +8,37 @@ _Last updated: 2026-08-01_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**Goal:** pick the next milestone. Two are designed & ready:
+**Goal:** pick the next milestone. Designed & ready / candidates:
 - **Milestone 3 — Peer behaviour** (ADR 0009 + spec): make peer mode *influence
   without convergence* (it still eventually collapses — user OK'd deferring). Has
   a design; needs a TDD plan → build.
-- **Audio** or **Night/Storms** weather moods — both saved as future milestones.
-Or a **vibe-tuning pass** on the beauty environment (see below) if the user wants
-the moods richer before moving on.
+- **Audio** or **Night/Storms** weather moods — saved as future milestones.
+- **Vibe-tuning** the beauty moods richer (knobs below), or more flight-feel
+  tuning (knobs below).
 
-The **beauty pass is built** (on branch `beauty-pass-environment`, NOT yet merged
-— awaiting the user's vibe sign-off). If they're happy, merge it first:
-`gh auth switch --user sarikat`, then finish `beauty-pass-environment` → `main`.
+The **flight-feel pass is built** (branch `flight-feel-pass`, NOT yet merged —
+awaiting the user's feel sign-off). If happy, merge it first:
+`gh auth switch --user sarikat`, then finish `flight-feel-pass` → `main`.
+(The beauty pass already merged to `main`.)
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
-   `docs/ARCHITECTURE.md` → ADRs (skim; 0009 peer, 0010 beauty are newest).
-2. Keep `src/sim/` pure (ADR 0001); appearance lives in `render/`.
+   `docs/ARCHITECTURE.md` → ADRs (skim; 0009 peer, 0010 beauty, 0011 flight-feel).
+2. Keep `src/sim/` pure (ADR 0001); appearance/feel lives in `render/`, `camera/`,
+   `input/`.
 
-Sanity baseline: `npm test` = 37 passing, `npm run typecheck` clean, working tree
-clean. `main` is at the M2 merge; `beauty-pass-environment` has the beauty pass.
+Sanity baseline: `npm test` = 46 passing, `npm run typecheck` clean, working tree
+clean. `main` has M1/M2 + beauty; `flight-feel-pass` adds the flight-feel pass.
 
-**Beauty vibe-tuning knobs** (if the user wants the moods richer/less hazy — all
-in `src/render/`): mood presets `src/render/environment/moods.ts` (turbidity,
-rayleigh, elevation → sky colour + saturation; `flockTint` → bird darkness);
-`sceneEnv.ts` `toneMappingExposure` (0.42) + `UnrealBloomPass(strength 0.35,
-radius 0.6, threshold 0.95)`. The three.js `Sky` reads pale near the horizon at
-low sun — richer dawn/dusk colour comes from higher rayleigh / different elevation
-or a gradient overlay.
+**Tuning knobs** (all in `src/render`/`camera`/`input`, no sim):
+- *Beauty moods* — `render/environment/moods.ts` (turbidity/rayleigh/elevation →
+  sky colour+saturation; `flockTint` → bird darkness; mie* → sun glow size);
+  `sceneEnv.ts` `toneMappingExposure` (0.42) + `UnrealBloomPass(0.22, 0.4, 0.95)`.
+  Sky reads pale near the horizon at low sun — richer colour needs higher rayleigh
+  or a gradient overlay.
+- *Flight feel* — `camera/flightCamera.ts` (`back` 42, `above` 15, `rollFactor`
+  0.4); `input/flightController.ts` (`sensitivity` 0.22, `LOOK_SENS`, `LOOK_LIMIT`);
+  `render/radialBlurPass.ts` (0.35 edge coefficient); `sim/playerBird.ts`
+  `defaultPlayerConfig` (yawRate 2.4, pitchRate 1.8, maxBank 0.6 — pure, tested).
 
 ## Where things stand
 
@@ -60,10 +65,20 @@ or a gradient overlay.
   sim untouched, 37 tests green. Pure mood/crossfade math is unit-tested
   (`moods.ts`). Built via subagent-driven dev (3 chunks, spec+quality review
   each). Bloom/exposure tuned down so bright moods glow softly, not blow out.
+- **Beauty pass — MERGED to `main`** (c12bcd0). Three moods (dawn/golden/dusk),
+  procedural sky, drifting clouds, soft bloom, clean-view toggle, per-mood tint.
+- **Flight-feel pass — BUILT, on `flight-feel-pass`, not yet merged** (awaiting
+  the user's feel sign-off). Cinematic flight: the camera rolls subtly into banks;
+  hold `C` to look around without changing heading (eases back on release);
+  peripheral radial blur scales with speed (off in God mode); refined behind+above
+  chase framing. Render/input only — sim untouched, 46 tests green. Pure feel math
+  (`render/flightFeel.ts`) unit-tested. Built via subagent-driven dev (2 chunks +
+  spec/quality review each); reviews clean (verified no NaN when flying vertical —
+  pitch clamps to ±80°; steering fully suppressed during free-look; blur 0 in God).
 - **Repo:** private GitHub `sarikat/murmuration`, remote `origin`.
-- **Tooling:** `playtest-capture` skill works for God-mode capture. For fly mode
-  or a specific mood, a temporary patch forces the state before a headless
-  screenshot (`?mood=N` cycling; auto-fly loop) — always reverted after.
+- **Tooling:** `playtest-capture` works for God-mode capture. For fly mode / a
+  specific mood / speed effects, a temporary patch forces the state before a
+  headless screenshot (`?mood=N`, `?fly=1`) — always reverted after.
 
 ## Roadmap after M2
 
@@ -182,5 +197,17 @@ murmuration-specific tools, when the code that needs them exists:
   readout, `index.html`. Review fixes: pin clamp/azimuth/name-flip tests + mask
   lerpColor (Ch1); comment tuning constants (Ch2). Tuned bloom/exposure down so
   bright moods glow softly. 37 tests green, typecheck clean, sim untouched;
-  verified all 3 moods headless. **Not merged — awaiting user vibe sign-off**
-  (moods currently read a bit hazy; tuning knobs noted at the top of this file).
+  verified all 3 moods headless. Awaited user vibe sign-off.
+- 2026-08-02 — User: "really pretty." Fixes before merge: sun read too big/bright
+  → lowered each mood's mie scattering + pulled bloom back (0.22/0.4/0.95, exposure
+  0.42); steering felt sluggish → sensitivity 0.13→0.22 + turn rates (yaw 1.6→2.4,
+  pitch 1.2→1.8). Merged beauty-pass-environment → main (c12bcd0), pushed.
+- 2026-08-02 — Brainstormed + built the **flight-feel pass** (ADR 0011 + spec +
+  reviewed plan). User chose: keep single player bird, camera rolls subtly with
+  bank, free-look on held `C`, real radial-blur shader. Built via subagent-driven
+  dev on `flight-feel-pass` (Ch1 pure `render/flightFeel.ts` — blur strength / look
+  clamp / decay, 9 tests; Ch2 `radialBlurPass.ts` + composer, `flightCamera.ts`
+  roll+free-look, `flightController.ts` hold-C look-around, `main.ts` wiring). Spec
+  + quality review each: PASS (no blockers; verified no NaN flying vertical, no
+  steer leak during free-look, blur 0 in God). 46 tests green, typecheck clean, sim
+  untouched. **Not merged — awaiting user feel sign-off.**
