@@ -3,6 +3,7 @@ import { makeInfluence } from './sim/influence';
 import { polarization } from './sim/metrics';
 import { PlayerBird, defaultPlayerConfig } from './sim/playerBird';
 import { createSceneEnv } from './render/sceneEnv';
+import { speedToBlurStrength } from './render/flightFeel';
 import { GodCamera } from './camera/godCamera';
 import { FlightCamera } from './camera/flightCamera';
 import { FlockRenderer } from './render/flockRenderer';
@@ -103,7 +104,8 @@ function frame(now: number) {
       influence.radius = FLY_RADIUS[flightController.role];
       influence.weight = FLY_WEIGHT[flightController.role];
       flock.step(DT, influence);
-      flightCamera.update(playerBird, DT);
+      const lk = flightController.look;
+      flightCamera.update(playerBird, DT, lk.yaw, lk.pitch);
     } else {
       flock.step(DT, influence);
     }
@@ -121,6 +123,11 @@ function frame(now: number) {
   }
   env.environment.update(DT);
   flockR.setTint(env.environment.mood.flockTint);
+  env.setBlur(
+    modeManager.mode === 'fly'
+      ? speedToBlurStrength(playerBird.speed, defaultPlayerConfig.cruiseSpeed, defaultPlayerConfig.maxSpeed)
+      : 0,
+  );
   env.composer.render();
 
   frames++;
