@@ -5,6 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { BoidsConfig } from '../sim/flock';
 import { Environment } from './environment/environment';
+import { createRadialBlurPass } from './radialBlurPass';
 
 export interface SceneEnv {
   scene: THREE.Scene;
@@ -13,6 +14,7 @@ export interface SceneEnv {
   composer: EffectComposer;
   environment: Environment;
   resize(w: number, h: number): void;
+  setBlur(strength: number): void;
 }
 
 export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): SceneEnv {
@@ -50,6 +52,9 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.4, 0.95); // strength, radius, threshold
   composer.addPass(bloom);
 
+  const radialBlur = createRadialBlurPass();
+  composer.addPass(radialBlur);
+
   return {
     scene, camera, renderer, composer, environment,
     resize(w, h) {
@@ -59,5 +64,6 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
       composer.setSize(w, h);
       bloom.setSize(w, h);
     },
+    setBlur(strength) { radialBlur.uniforms.strength.value = strength; },
   };
 }
