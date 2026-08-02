@@ -27,7 +27,7 @@ export interface PlayerConfig {
 }
 
 export const defaultPlayerConfig: PlayerConfig = {
-  yawRate: 1.6, pitchRate: 1.2, accel: 55, dragK: 0.8,
+  yawRate: 2.4, pitchRate: 1.8, accel: 55, dragK: 0.8,
   minSpeed: 28, maxSpeed: 150, cruiseSpeed: 40,
   flapImpulse: 50, maxBank: 0.6, bankLerp: 6,
   // Derive the volume from the flock config so the two can't silently drift.

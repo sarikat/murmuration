@@ -23,7 +23,7 @@ export interface Mood {
 export const MOODS: Mood[] = [
   {
     name: 'dawn',
-    sky: { turbidity: 6, rayleigh: 2.6, mieCoefficient: 0.005, mieDirectionalG: 0.8, elevation: 4, azimuth: 180 },
+    sky: { turbidity: 6, rayleigh: 2.6, mieCoefficient: 0.003, mieDirectionalG: 0.7, elevation: 4, azimuth: 180 },
     fog: { color: 0xb9a7c9, near: 500, far: 2400 },
     ambient: { color: 0x8a9ccc, intensity: 0.7 },
     key: { color: 0xffd9c0, intensity: 1.1 },
@@ -31,7 +31,7 @@ export const MOODS: Mood[] = [
   },
   {
     name: 'golden',
-    sky: { turbidity: 8, rayleigh: 1.4, mieCoefficient: 0.008, mieDirectionalG: 0.86, elevation: 9, azimuth: 165 },
+    sky: { turbidity: 8, rayleigh: 1.4, mieCoefficient: 0.004, mieDirectionalG: 0.72, elevation: 9, azimuth: 165 },
     fog: { color: 0xe0a866, near: 550, far: 2600 },
     ambient: { color: 0xcaa070, intensity: 0.85 },
     key: { color: 0xffe0a0, intensity: 1.35 },
@@ -39,7 +39,7 @@ export const MOODS: Mood[] = [
   },
   {
     name: 'dusk',
-    sky: { turbidity: 10, rayleigh: 3.2, mieCoefficient: 0.006, mieDirectionalG: 0.82, elevation: 2, azimuth: 150 },
+    sky: { turbidity: 10, rayleigh: 3.2, mieCoefficient: 0.004, mieDirectionalG: 0.71, elevation: 2, azimuth: 150 },
     fog: { color: 0x6a4a72, near: 450, far: 2200 },
     ambient: { color: 0x4a3f6a, intensity: 0.6 },
     key: { color: 0xffb98a, intensity: 0.95 },

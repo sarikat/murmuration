@@ -45,9 +45,9 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
   // Bloom composer for the soft sun/atmosphere glow.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  // Soft glow: a gentle strength + a high threshold so only the sun disc blooms,
-  // not the whole bright sky (which read as an overexposed wash before).
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.6, 0.95); // strength, radius, threshold
+  // Soft glow: a light strength + tight radius + high threshold so only the sun
+  // gets a gentle halo — not a big blown-out disc washing over the sky.
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.4, 0.95); // strength, radius, threshold
   composer.addPass(bloom);
 
   return {
