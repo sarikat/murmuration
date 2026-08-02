@@ -17,7 +17,7 @@ export class FlightCamera {
     private readonly camera: THREE.PerspectiveCamera,
     private back = 42,
     private above = 15,
-    private rollFactor = 0.4, // camera rolls this fraction of the bird's bank
+    private rollFactor = 0.22, // camera rolls this fraction of the bird's bank (subtle)
   ) {}
 
   /** lookYaw/lookPitch (radians) are the free-look orbit offset; 0 = straight chase. */
