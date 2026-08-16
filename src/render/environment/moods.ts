@@ -16,6 +16,8 @@ export interface Mood {
   ambient: { color: number; intensity: number };
   key: { color: number; intensity: number }; // directional "sun" light
   flockTint: number; // multiplied into the flock material so birds read on bright skies
+  terrain: { color: number }; // ground chunks — dark desaturated variant of the fog color
+  trees: { color: number };   // conifer silhouettes — near-black in the mood palette
 }
 
 // Three moods, warm calming arc. Tuning is expected to change during playtest;
@@ -24,26 +26,34 @@ export const MOODS: Mood[] = [
   {
     name: 'dawn',
     sky: { turbidity: 6, rayleigh: 2.6, mieCoefficient: 0.003, mieDirectionalG: 0.7, elevation: 4, azimuth: 180 },
-    fog: { color: 0xb9a7c9, near: 500, far: 2400 },
+    // Fog is LINEAR (visibility hits exactly zero at `far`): a dense haze that
+    // fully hides chunk/flock streaming, which happens beyond 1800u.
+    fog: { color: 0xb9a7c9, near: 100, far: 1500 },
     ambient: { color: 0x8a9ccc, intensity: 0.7 },
     key: { color: 0xffd9c0, intensity: 1.1 },
     flockTint: 0x2a2740,
+    terrain: { color: 0x2e2a3e },
+    trees: { color: 0x1c1828 },
   },
   {
     name: 'golden',
     sky: { turbidity: 8, rayleigh: 1.4, mieCoefficient: 0.004, mieDirectionalG: 0.72, elevation: 9, azimuth: 165 },
-    fog: { color: 0xe0a866, near: 550, far: 2600 },
+    fog: { color: 0xe0a866, near: 120, far: 1600 },
     ambient: { color: 0xcaa070, intensity: 0.85 },
     key: { color: 0xffe0a0, intensity: 1.35 },
     flockTint: 0x3a2a18,
+    terrain: { color: 0x3a2e22 },
+    trees: { color: 0x241d14 },
   },
   {
     name: 'dusk',
     sky: { turbidity: 10, rayleigh: 3.2, mieCoefficient: 0.004, mieDirectionalG: 0.71, elevation: 2, azimuth: 150 },
-    fog: { color: 0x6a4a72, near: 450, far: 2200 },
+    fog: { color: 0x6a4a72, near: 80, far: 1300 },
     ambient: { color: 0x4a3f6a, intensity: 0.6 },
     key: { color: 0xffb98a, intensity: 0.95 },
     flockTint: 0x1a1230,
+    terrain: { color: 0x241c30 },
+    trees: { color: 0x161020 },
   },
 ];
 
@@ -95,6 +105,8 @@ export function lerpMood(a: Mood, b: Mood, t: number): Mood {
     ambient: { color: lerpColor(a.ambient.color, b.ambient.color, k), intensity: lerp(a.ambient.intensity, b.ambient.intensity, k) },
     key: { color: lerpColor(a.key.color, b.key.color, k), intensity: lerp(a.key.intensity, b.key.intensity, k) },
     flockTint: lerpColor(a.flockTint, b.flockTint, k),
+    terrain: { color: lerpColor(a.terrain.color, b.terrain.color, k) },
+    trees: { color: lerpColor(a.trees.color, b.trees.color, k) },
   };
 }
 

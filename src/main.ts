@@ -1,18 +1,22 @@
-import { Flock, defaultConfig, type BoidsConfig } from './sim/flock';
+import { defaultConfig, type BoidsConfig, type Flock } from './sim/flock';
+import { FlockManager } from './sim/flockManager';
 import { makeInfluence } from './sim/influence';
 import { polarization } from './sim/metrics';
 import { PlayerBird, defaultPlayerConfig } from './sim/playerBird';
+import { Terrain, defaultTerrainConfig, type HeightSampler } from './sim/terrain';
+import { REGION_SIZE } from './sim/worldGen';
 import { createSceneEnv } from './render/sceneEnv';
 import { speedToBlurStrength } from './render/flightFeel';
 import { GodCamera } from './camera/godCamera';
 import { FlightCamera } from './camera/flightCamera';
-import { FlockRenderer } from './render/flockRenderer';
+import { FlocksRenderer } from './render/flocksRenderer';
 import { PredatorRenderer } from './render/predatorRenderer';
 import { PlayerBirdRenderer } from './render/playerBirdRenderer';
 import { ModeManager } from './camera/modeManager';
 import { PredatorController } from './input/predatorController';
 import { FlightController } from './input/flightController';
 import { Cockpit } from './ui/cockpit';
+import { ChunkManager } from './render/terrain/chunkManager';
 
 // Fly-mode influence tuning: as a predator the player pushes birds away over a
 // tighter zone; as a peer it leads them over a wider, gentler one.
@@ -21,16 +25,32 @@ const FLY_WEIGHT = { predator: 4, peer: 2.5 } as const;
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const cfg: BoidsConfig = { ...defaultConfig };
-const flock = new Flock(cfg);
 // Use the default radius as the visible sphere radius so the influence zone is clear.
 const influence = makeInfluence({ role: 'predator', active: false });
 
-const env = createSceneEnv(canvas, cfg);
+// One seed describes the whole world: terrain, trees, and flock layout.
+const WORLD_SEED = 1;
+const terrain = new Terrain({ seed: WORLD_SEED, ...defaultTerrainConfig });
+const manager = new FlockManager(cfg, terrain, WORLD_SEED);
+
+// Floating origin: absolute world coords of the render origin, always a
+// multiple of REGION_SIZE. absolute = render + worldOrigin. All seeding/height
+// lookups happen in absolute float64 coords (exact), so rebasing can never
+// change what the world contains — only where it is drawn.
+const worldOrigin = { x: 0, z: 0 };
+// The player bird samples the ground in RENDER space; this adapter re-anchors
+// the pure terrain to the current origin.
+const renderGround: HeightSampler = {
+  heightAt: (x, z) => terrain.heightAt(x + worldOrigin.x, z + worldOrigin.z),
+};
+
+const env = createSceneEnv(canvas);
+const chunks = new ChunkManager(env.scene, terrain, WORLD_SEED);
 const god = new GodCamera(env.camera, canvas);
 const flightCamera = new FlightCamera(env.camera);
-const flockR = new FlockRenderer(env.scene, cfg.count);
+const flocksR = new FlocksRenderer(env.scene);
 const predR = new PredatorRenderer(env.scene, influence.radius);
-const playerBird = new PlayerBird(defaultPlayerConfig);
+const playerBird = new PlayerBird(defaultPlayerConfig, {}, renderGround);
 const playerBirdRenderer = new PlayerBirdRenderer(env.scene);
 playerBirdRenderer.setVisible(false);
 
@@ -45,6 +65,8 @@ const modeManager = new ModeManager((m) => {
   } else {
     playerBirdRenderer.setVisible(false);
     god.controls.enabled = true;
+    // Orbit where the player was, so god mode stays anchored to the journey.
+    god.controls.target.set(playerBird.pos.x, playerBird.pos.y, playerBird.pos.z);
     // Restore God-mode influence exactly as M1: inactive until the drag controller re-arms it.
     // Reset pos/vel to fresh objects so we no longer alias the player bird's vectors
     // (fly mode assigns influence.pos = playerBird.pos by reference).
@@ -56,7 +78,7 @@ const modeManager = new ModeManager((m) => {
 });
 
 // The predator drag controls are inert in fly mode (the player bird owns the influence there).
-new PredatorController(canvas, env.camera, influence, cfg.halfY, () => modeManager.mode === 'god');
+new PredatorController(canvas, env.camera, influence, () => god.controls.target.y, () => modeManager.mode === 'god');
 const cockpit = new Cockpit(cfg, influence);
 
 window.addEventListener('keydown', (e) => {
@@ -77,9 +99,41 @@ function resize() { env.resize(window.innerWidth, window.innerHeight); }
 window.addEventListener('resize', resize);
 resize();
 
+/** The sim/streaming center: the player in fly mode, the orbit target otherwise. */
+function followPos(): { x: number; y: number; z: number } {
+  return modeManager.mode === 'fly' ? playerBird.pos : god.controls.target;
+}
+
 // Optional warmup: advance the sim N steps before the first render (for screenshots).
 const warmup = parseInt(new URLSearchParams(location.search).get('warmup') ?? '0', 10);
-for (let s = 0; s < warmup; s++) flock.step(1 / 60, influence);
+for (let s = 0; s < warmup; s++) manager.update(1 / 60, followPos(), influence);
+
+// Rebase when the follow point strays this far from the render origin. At
+// 150 u/s that's ~2 min of flight; Float32 jitter starts near ~100k, so this
+// keeps a wide safety margin while rebasing rarely.
+const REBASE_LIMIT = 16000;
+let rebaseAt = performance.now();
+
+/** Shift the render frame by a REGION_SIZE multiple so coords stay small. */
+function maybeRebase(): void {
+  const f = followPos();
+  const dx = Math.abs(f.x) > REBASE_LIMIT ? Math.round(f.x / REGION_SIZE) * REGION_SIZE : 0;
+  const dz = Math.abs(f.z) > REBASE_LIMIT ? Math.round(f.z / REGION_SIZE) * REGION_SIZE : 0;
+  if (dx === 0 && dz === 0) return;
+  worldOrigin.x += dx;
+  worldOrigin.z += dz;
+  playerBird.pos.x -= dx;
+  playerBird.pos.z -= dz;
+  // In fly mode influence.pos aliases playerBird.pos — don't shift it twice.
+  if (influence.pos !== playerBird.pos) { influence.pos.x -= dx; influence.pos.z -= dz; }
+  manager.applyOffset(dx, dz);
+  chunks.applyOffset(dx, dz);
+  env.environment.applyOffset(dx, dz);
+  env.camera.position.x -= dx;
+  env.camera.position.z -= dz;
+  god.controls.target.x -= dx;
+  god.controls.target.z -= dz;
+}
 
 const DT = 1 / 60;
 let last = performance.now();
@@ -96,22 +150,24 @@ function frame(now: number) {
     if (modeManager.mode === 'fly') {
       const c = flightController.sample();
       playerBird.step(DT, c);
-      // The player bird governs the influence each fixed step (before flock.step reads it).
+      // The player bird governs the influence each fixed step (before the flocks read it).
       influence.active = true;
       influence.role = flightController.role;
       influence.pos = playerBird.pos;
       influence.vel = playerBird.vel;
       influence.radius = FLY_RADIUS[flightController.role];
       influence.weight = FLY_WEIGHT[flightController.role];
-      flock.step(DT, influence);
+      manager.update(DT, playerBird.pos, influence);
       const lk = flightController.look;
       flightCamera.update(playerBird, DT, lk.yaw, lk.pitch);
     } else {
-      flock.step(DT, influence);
+      manager.update(DT, followPos(), influence);
     }
     acc -= DT;
   }
-  flockR.update(flock);
+  // Floating-origin check ~1/s (sub-millisecond when it fires).
+  if (now - rebaseAt >= 1000) { rebaseAt = now; maybeRebase(); }
+  flocksR.update(manager);
   if (modeManager.mode === 'fly') {
     // In fly mode the influence rides the player bird; don't draw the red
     // predator sphere on top of them (it's the God-mode drag cursor).
@@ -121,8 +177,12 @@ function frame(now: number) {
     predR.update(influence);
     god.update();
   }
-  env.environment.update(DT);
-  flockR.setTint(env.environment.mood.flockTint);
+  // Terrain and clouds stream around the follow point; haze hides the churn.
+  const follow = followPos();
+  env.environment.update(DT, follow.x, follow.z);
+  chunks.update(follow.x, follow.z);
+  chunks.setColors(env.environment.mood.terrain.color, env.environment.mood.trees.color);
+  flocksR.setTint(env.environment.mood.flockTint);
   env.setBlur(
     modeManager.mode === 'fly'
       ? speedToBlurStrength(playerBird.speed, defaultPlayerConfig.cruiseSpeed, defaultPlayerConfig.maxSpeed)
@@ -135,9 +195,10 @@ function frame(now: number) {
     const fps = Math.round((frames * 1000) / (now - fpsAt));
     frames = 0;
     fpsAt = now;
-    // Sample NND over first 400 birds (O(160k) — fast enough at ~2 Hz).
-    nndCache = nndSubset(flock, Math.min(400, flock.count));
-    cockpit.showMetrics(polarization(flock), nndCache, fps);
+    // Metrics track the flock nearest the follow point (the one you're with).
+    const nearest = manager.nearestTo(follow);
+    nndCache = nearest ? nndSubset(nearest, Math.min(400, nearest.count)) : 0;
+    cockpit.showMetrics(nearest ? polarization(nearest) : 0, nndCache, fps, manager.totalBirds(), manager.active.size);
   }
   cockpit.showFlight(modeManager.mode, flightController.role, playerBird.speed);
   cockpit.showMood(env.environment.moodName);

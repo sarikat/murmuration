@@ -20,77 +20,92 @@ Node pinned in `.nvmrc`; `package-lock.json` committed. See
 
 ## Current state (implemented)
 
-**Milestones 1 & 2 + the beauty pass + the flight-feel pass — implemented.** Full
-3D murmuration sim with a God-mode cockpit, embodied flight (take control of a
-bird and fly with the flock), a curated environmental atmosphere, *and* cinematic
-flight feel. CPU sim + 3D uniform-grid spatial hash, InstancedMesh renderer, two
-cameras (orbit + third-person chase with bank-roll and hold-to-look-around), a
-generalized influence (predator flee / peer lead), pointer-lock flight controls, a
-mood system (dawn/golden/dusk with crossfade), procedural sky + drifting clouds +
-soft bloom + speed-scaled peripheral blur, a clean-view toggle, and a Vitest suite
-(46 tests: spatial-hash correctness, determinism, invariants, metrics, player
-flight dynamics, predator + peer influence, pure mood/crossfade math, and pure
-flight-feel math).
+**Milestones 1 & 2 + beauty pass + flight-feel pass + the infinite procedural
+world.** The fixed box is gone: an endless, deterministic forest of misty
+conifer hills streams beneath you (ADR [0012](adr/0012-procedural-infinite-world-chunked-terrain.md)),
+with **multiple region-seeded flocks** discovered as you explore
+(ADR [0013](adr/0013-region-seeded-multi-flock-manager.md)) and a **floating
+origin** so indefinite flight never hits Float32 jitter
+(ADR [0014](adr/0014-floating-origin-rebase.md)). Flying near the ground gives
+a gentle no-crash pull-up; dense per-mood haze (linear fog, far 1300–1600)
+hides all chunk/flock streaming, which happens beyond 1800/2000u.
 
 ```
 src/
-  sim/     rng.ts · vec3.ts · spatialHash.ts · flock.ts · metrics.ts
-           playerBird.ts (flight dynamics) · influence.ts (predator|peer)
+  sim/     rng.ts · vec3.ts · spatialHash.ts · metrics.ts · influence.ts
+           noise.ts   (hash2/valueNoise2/fbm2 over ABSOLUTE coords — seamless at negatives)
+           terrain.ts (Terrain.heightAt/maxHeightIn; HeightSampler interface)
+           worldGen.ts (CHUNK_SIZE 320 · REGION_SIZE 1280 · treesForChunk ·
+                        flockSpecForRegion — hash-seeded, ~45% of regions)
+           flock.ts   (Flock(cfg, spawn): shared live-tunable BoidsConfig +
+                       per-flock FlockSpawn; home-relative soft boundary + soft
+                       terrain floor; applyOffset for rebase)
+           flockManager.ts (activate ≤3 flocks within 2000u, drop at 2600u,
+                            rescan every 30 steps; nearestTo/totalBirds/applyOffset)
+           playerBird.ts (flight dynamics + soft ground pull-up @35u, hard floor
+                          terrain+6, soft ceiling 350/hard 450; optional HeightSampler)
            (+ *.test.ts)                                   ← pure, 3D, deterministic
   render/  sceneEnv.ts (renderer/camera + bloom & radial-blur composer)
-           flockRenderer.ts · predatorRenderer.ts · playerBirdRenderer.ts
-           radialBlurPass.ts (speed-scaled peripheral blur)   ← Three.js
-           flightFeel.ts (PURE: blur strength, look clamp, decay — tested)
-    environment/ moods.ts (PURE presets + crossfade/sun/colour math, tested)
-                 sky.ts (procedural Sky) · clouds.ts (drifting billboards)
-                 environment.ts (orchestrates sky+clouds+fog+lights; mood crossfade)
-  camera/  godCamera.ts (OrbitControls) · flightCamera.ts (chase: bank roll + free-look)
-           modeManager.ts  (God | Fly)
-  input/   predatorController.ts (pointer → 3D influence; inert in Fly)
-           flightController.ts   (pointer-lock mouse + keys → ControlInput)
-  ui/      cockpit.ts (live sliders + metrics/mode/role/speed/mood HUD)
-  main.ts  fixed-timestep loop (DT=1/60), God↔Fly wiring, mood/clean-view keys,
-           renders through the bloom composer, ?warmup=N
+           flocksRenderer.ts (ONE pooled InstancedMesh, capacity 1800, all flocks)
+           predatorRenderer.ts · playerBirdRenderer.ts
+           radialBlurPass.ts · flightFeel.ts (PURE, tested)
+    terrain/ chunkManager.ts (streams displaced 320u ground planes + instanced
+             cone trees around the follow point; keep 1800u / drop 2100u;
+             ≤2 builds/frame nearest-first; per-mood setColors; applyOffset)
+    environment/ moods.ts (PURE presets + crossfade math; per-mood fog/terrain/
+                 tree colours — fog far 1300–1600 hides streaming)
+                 sky.ts · clouds.ts (deck re-centers on the follow point, wraps)
+                 environment.ts (sky+clouds+fog+lights; crossfade; applyOffset)
+  camera/  godCamera.ts (OrbitControls) · flightCamera.ts · modeManager.ts
+  input/   predatorController.ts (drag plane clamped around the follow point's y)
+           flightController.ts
+  ui/      cockpit.ts (sliders mutate the SHARED BoidsConfig → all flocks;
+           metrics show nearest-flock pol/NND + active birds/flocks)
+  main.ts  fixed-timestep loop (DT=1/60); WORLD_SEED → Terrain/FlockManager/
+           ChunkManager; follow point = player (fly) or orbit target (god);
+           floating-origin rebase (|follow| > 16000 → shift by REGION_SIZE
+           multiples, ~1/s check); ?warmup=N
 ```
 
 Run it: `npm run dev` (→ http://localhost:5173), `npm test`, `npm run typecheck`.
-Controls: **God** — drag orbit · scroll zoom · hold+drag predator · shift+scroll
-height. **Fly** — `F` enter · click to lock mouse · mouse steer · `W`/`Shift`
-throttle · `Space` flap · `P` predator/peer · `C` hold to look around (no steer) ·
-`Esc` back to God. **Anytime** — `M` cycle mood (dawn/golden/dusk) · `` ` ``/`~`
-toggle the clean (HUD-hidden) view. Flight is cinematic: the camera rolls subtly
-into banks, and the screen edges blur with speed.
+Controls unchanged (God orbit/drag-predator · `F` fly · `M` mood · `` ` `` clean
+view); entering God mode re-targets the orbit on the player's position.
 
-The **environment is render-only** (ADR [0010](adr/0010-beauty-pass-environment.md)):
-it reads nothing from the sim, so it can't affect determinism. `moods.ts` is pure
-(no Three.js) and unit-tested; `environment.ts` applies the current (possibly
-mid-crossfade) mood to the sky, fog, lights, and a flock tint each frame, and
-drifts the clouds — all on wall-clock `dt`, independent of `flock.step`.
+**World generation is stateless and absolute** (ADR 0012): every terrain height,
+tree, and flock spec is a pure function of absolute world coordinates (float64)
+hashed with `WORLD_SEED`. Nothing is stored, so revisiting a region — or
+rebasing the origin — regenerates identical content. The renderer and the sim
+share the *same* `Terrain` instance, so ground truth cannot diverge.
 
 Data flow (per fixed step):
-- **God:** pointer → `influence` (dragged predator) → `flock.step(dt, influence)`;
+- **God:** pointer → `influence` → `manager.update(DT, orbitTarget, influence)`;
   OrbitControls drives the shared camera.
-- **Fly:** `flightController.sample()` → `ControlInput` → `playerBird.step()`; the
-  player bird then *becomes* the `influence` (role predator/peer) →
-  `flock.step(dt, influence)`; `flightCamera` chases the bird.
+- **Fly:** `flightController.sample()` → `playerBird.step()` (soft ground/ceiling)
+  → player becomes the `influence` → `manager.update(DT, playerBird.pos, influence)`;
+  `flightCamera` chases the bird.
 
-Both modes share one `flock.step` and one `env.camera`. Metrics sampled every
-500 ms; cockpit sliders mutate config live. The player integrates as a pure sim
-input (ADR [0008](adr/0008-player-bird-as-pure-sim-input.md)); the M1 `Predator`
-was generalized into `Influence` (folded `predator.ts` into `influence.ts`).
+`FlockManager.update` steps every active flock with the single influence; the
+per-bird radius gate inside `Flock.step` limits it spatially, so you interact
+with whichever flock you're near. Per frame (render): `flocksR.update(manager)`
+writes all active birds into the pooled mesh; `chunks.update(follow)` streams
+terrain; `environment.update(dt, follow)` drifts/re-centers clouds; mood colours
+tint terrain/trees/birds. Metrics (500 ms): nearest-flock polarization/NND +
+active bird/flock counts.
 
 ## Deferred
 
 Peer behaviour that leads without collapse (Milestone 3 — ADR 0009); ambient
-audio; Night/starfield + Storms (weather moods); fly-through volumetric clouds;
-bird-visual upgrades (varied species, animated wings); flock-bird possession;
-first-person camera; scoring/objectives; obstacles/wind; GPU compute;
-topological neighbours.
+audio; Night/starfield + Storms; fly-through volumetric clouds; bird-visual
+upgrades; flock-bird possession; first-person camera; scoring/objectives;
+obstacles/wind (trees are silhouettes, not colliders); terrain biomes/water;
+persisted flock state across deactivation; GPU compute; topological neighbours.
 
 ## Testing strategy
 
-Headless Vitest over the pure core: determinism (seed reproducibility),
-invariants (no NaN, speed bounded, stays in bounds), metrics (polarization rises
-as the flock organizes; predator disturbs local order), and the
-**spatial-hash correctness property** (its neighbor set must exactly match
-brute force within a radius). Visual snapshots via headless Chrome + `?warmup=N`.
+Headless Vitest over the pure core (83 tests): determinism (seed
+reproducibility — flocks, noise, terrain, world layout, manager walk-paths),
+invariants (no NaN, speed bounded, roam bounds, terrain floor, player never
+below terrain+6, ceiling), metrics, spatial-hash correctness property, mood
+math, flight-feel math, and floating-origin frame changes (`applyOffset`
+preserves region identity + relative geometry). Visual snapshots via headless
+Chrome + `?warmup=N` (playtest-capture skill).

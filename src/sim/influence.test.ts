@@ -4,7 +4,10 @@ import { makeInfluence } from './influence';
 import { meanNearestNeighborDistance } from './metrics';
 
 const settle = (seed: number, steps = 600) => {
-  const f = new Flock({ ...defaultConfig, count: 500, seed });
+  const f = new Flock({ ...defaultConfig }, {
+    count: 500, seed, home: { x: 0, y: 0, z: 0 },
+    halfX: 220, halfY: 130, halfZ: 220, floorY: -10000,
+  });
   for (let s = 0; s < steps; s++) f.step(1 / 60);
   return f;
 };
