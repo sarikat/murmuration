@@ -4,30 +4,26 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-08-15_
+_Last updated: 2026-08-16_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**The infinite procedural world is BUILT (this working tree, not yet committed/
-merged — awaiting the user's playtest sign-off).** The fixed box is gone:
-endless deterministic forest terrain, region-seeded multiple flocks, soft
-no-crash ground, floating origin. 83 tests green, typecheck clean.
+**The infinite procedural world is MERGED to `main`** (PR #3, `0fd167c`; user
+playtested: "this looks awesome. I love it."). The fixed box is gone: endless
+deterministic forest terrain, region-seeded multiple flocks, soft no-crash
+ground, floating origin. 83 tests green, typecheck clean.
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
    `docs/ARCHITECTURE.md` → ADRs 0012 (infinite world), 0013 (multi-flock),
    0014 (floating origin).
-2. Playtest checklist (`npm run dev`, `?warmup=300`): god-orbit shows hills +
-   tree silhouettes fading into haze (no pop-in/seams, `M` crossfade smooth);
-   fly mode streams terrain forever; diving at the ground pulls up gently
-   (never a crash); ~2–4 km of flight finds new flocks emerging from the haze;
-   predator/peer works on whichever flock is near; leaving + returning shows
-   the identical flock/terrain; reload + same path = identical world. FPS via
-   `` ` `` HUD: target 60 with 3 flocks + ~100 chunks.
-3. If the user signs off: commit + merge (remember `gh auth switch --user
-   sarikat`). Note `flight-feel-pass` branch state — this work was built on top
-   of the flight-feel code in the working tree.
-4. Keep `src/sim/` pure (ADR 0001). World-gen sampling used by the sim lives in
+2. Pick the next milestone — candidates in Roadmap below (M3 peer behaviour is
+   designed and ready; or world/vibe tuning with the knobs below; or audio).
+3. Keep `src/sim/` pure (ADR 0001). World-gen sampling used by the sim lives in
    pure sim modules (`noise/terrain/worldGen/flockManager`).
+
+Dev-server note: the sarikatt project often occupies ports 5173/5174 on this
+machine — run murmuration on its own port, e.g.
+`npm run dev -- --port 5180 --strictPort`.
 
 **Tuning knobs for the world** (playtest-driven):
 - *Terrain shape* — `sim/terrain.ts` `defaultTerrainConfig` (baseY −140,
@@ -45,11 +41,10 @@ no-crash ground, floating origin. 83 tests green, typecheck clean.
 
 ## Where things stand
 
-- **M1 + M2 + beauty pass merged to `main`**; **flight-feel pass** built on
-  `flight-feel-pass` (user said "really pretty", branch state pre-dates this
-  session — check `git status`/branch before committing).
-- **Infinite procedural world — BUILT this session (2026-08-15), unmerged.**
-  See ADRs 0012–0014. Summary:
+- **M1 + M2 + beauty pass + flight-feel pass merged to `main`** (flight-feel
+  merged as `05ea69c`).
+- **Infinite procedural world — MERGED to `main`** (built 2026-08-15, merged
+  2026-08-16 via PR #3, `0fd167c`). See ADRs 0012–0014. Summary:
   - `sim/noise.ts` + `sim/terrain.ts` + `sim/worldGen.ts` — pure, absolute-coord
     deterministic terrain/trees/flock-spec generation (world seed = 1 in main).
   - `sim/flock.ts` — `new Flock(cfg, spawn)`: shared live `BoidsConfig`
@@ -79,7 +74,6 @@ no-crash ground, floating origin. 83 tests green, typecheck clean.
 
 ## Roadmap
 
-- **User playtest + merge of the infinite world** (this work).
 - **Milestone 3 — Peer behaviour** (ADR 0009 + spec): influence without
   convergence. Designed, not built.
 - Ambient audio · Night/Storms moods · bird visuals · scoring — see Deferred
@@ -221,3 +215,7 @@ tools when the code that needs them exists:
   P6: ADRs 0012–0014 + ARCHITECTURE/HANDOFF rewritten. 83 tests green, typecheck
   clean, headless captures verified (terrain+trees+haze, 3 active flocks).
   **Not committed/merged — awaiting user playtest of feel (pull-up, haze, FPS).**
+- 2026-08-16 — User playtested the infinite world: "this looks awesome. I love
+  it." Committed on `infinite-procedural-world`, PR #3, merged → main
+  (`0fd167c`), pushed. (Flight-feel pass had been merged previously as
+  `05ea69c`.) Updated HANDOFF to the merged state.
