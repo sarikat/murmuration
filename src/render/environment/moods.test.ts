@@ -16,7 +16,14 @@ describe('MOODS presets', () => {
       expect(m.key.intensity).toBeGreaterThan(0);
       expect(m.flockTint).toBeGreaterThanOrEqual(0);
       expect(m.flockTint).toBeLessThanOrEqual(0xffffff);
+      expect(m.terrain.color).toBeGreaterThanOrEqual(0);
+      expect(m.terrain.color).toBeLessThanOrEqual(0xffffff);
+      expect(m.trees.color).toBeGreaterThanOrEqual(0);
+      expect(m.trees.color).toBeLessThanOrEqual(0xffffff);
     }
+  });
+  it('fog haze fully forms within streaming range (far <= 1600 < load radius)', () => {
+    for (const m of MOODS) expect(m.fog.far).toBeLessThanOrEqual(1600);
   });
 });
 
@@ -64,6 +71,12 @@ describe('lerpMood', () => {
     const m = lerpMood(a, b, 0.5);
     expect(m.sky.elevation).toBeCloseTo((a.sky.elevation + b.sky.elevation) / 2, 6);
     expect(m.fog.near).toBeCloseTo((a.fog.near + b.fog.near) / 2, 6);
+  });
+  it('blends terrain and tree colors', () => {
+    expect(lerpMood(a, b, 0).terrain.color).toBe(a.terrain.color);
+    expect(lerpMood(a, b, 1).terrain.color).toBe(b.terrain.color);
+    expect(lerpMood(a, b, 0).trees.color).toBe(a.trees.color);
+    expect(lerpMood(a, b, 1).trees.color).toBe(b.trees.color);
   });
   it('flips the reported name at the t=0.5 boundary', () => {
     expect(lerpMood(a, b, 0.499).name).toBe(a.name);

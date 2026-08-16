@@ -7,11 +7,14 @@ import type { Influence } from './influence';
 // a ball. Milestone 3 (ADR 0009) replaces this with spacing-preserving dynamics.
 const PEER_COHESION = 0.15;
 
+/**
+ * Shared, live-tunable behavior parameters. One object is shared by every
+ * active flock, so the Cockpit sliders affect them all. Per-flock identity
+ * (count, seed, roam volume) lives in FlockSpawn instead.
+ */
 export interface BoidsConfig {
-  count: number;
-  halfX: number; halfY: number; halfZ: number; // half-extents of the volume (centered at origin)
-  boundaryMargin: number;      // distance from the edge where turn-back begins
-  boundaryTurnForce: number;   // strength of the soft boundary
+  boundaryMargin: number;      // distance from the roam edge where turn-back begins
+  boundaryTurnForce: number;   // strength of the soft boundary (and terrain floor)
   maxSpeed: number;
   maxForce: number;
   perceptionRadius: number;
@@ -19,12 +22,9 @@ export interface BoidsConfig {
   separationWeight: number;
   alignmentWeight: number;
   cohesionWeight: number;
-  seed: number;
 }
 
 export const defaultConfig: BoidsConfig = {
-  count: 1200,
-  halfX: 220, halfY: 130, halfZ: 220,
   boundaryMargin: 60,
   boundaryTurnForce: 260,
   maxSpeed: 150,
@@ -34,34 +34,50 @@ export const defaultConfig: BoidsConfig = {
   separationWeight: 1.7,
   alignmentWeight: 1.0,
   cohesionWeight: 0.9,
-  seed: 1,
 };
+
+/** Per-flock identity: where it lives, how many birds, its RNG seed. */
+export interface FlockSpawn {
+  count: number;
+  seed: number;
+  home: { x: number; y: number; z: number }; // roam-volume center
+  halfX: number; halfY: number; halfZ: number; // roam half-extents around home
+  floorY: number; // conservative flat terrain floor (soft, like the boundary)
+}
 
 export class Flock {
   cfg: BoidsConfig;
-  // Fixed bird count for this instance. Decoupled from cfg.count so live
-  // mutation of cfg can't desync the Float32Arrays (changing the count
-  // requires constructing a new Flock). Other cfg fields stay live-tunable.
+  // Fixed bird count for this instance. Frozen at construction so live cfg
+  // mutation can't desync the Float32Arrays.
   private readonly n: number;
+  // Roam volume (mutable home so a floating-origin rebase can shift it).
+  readonly home: { x: number; y: number; z: number };
+  readonly halfX: number; readonly halfY: number; readonly halfZ: number;
+  floorY: number;
   readonly posX: Float32Array; readonly posY: Float32Array; readonly posZ: Float32Array;
   readonly velX: Float32Array; readonly velY: Float32Array; readonly velZ: Float32Array;
   private readonly accX: Float32Array; private readonly accY: Float32Array; private readonly accZ: Float32Array;
   private readonly hash: SpatialHash;
 
-  constructor(cfg: BoidsConfig) {
+  constructor(cfg: BoidsConfig, spawn: FlockSpawn) {
     this.cfg = cfg;
-    const n = cfg.count;
+    const n = spawn.count;
     this.n = n;
+    this.home = { ...spawn.home };
+    this.halfX = spawn.halfX; this.halfY = spawn.halfY; this.halfZ = spawn.halfZ;
+    this.floorY = spawn.floorY;
     this.posX = new Float32Array(n); this.posY = new Float32Array(n); this.posZ = new Float32Array(n);
     this.velX = new Float32Array(n); this.velY = new Float32Array(n); this.velZ = new Float32Array(n);
     this.accX = new Float32Array(n); this.accY = new Float32Array(n); this.accZ = new Float32Array(n);
     this.hash = new SpatialHash(cfg.perceptionRadius);
 
-    const rand = mulberry32(cfg.seed);
+    const rand = mulberry32(spawn.seed);
+    const yMin = spawn.floorY + cfg.boundaryMargin; // never seed birds inside the floor ramp
     for (let i = 0; i < n; i++) {
-      this.posX[i] = (rand() * 2 - 1) * cfg.halfX;
-      this.posY[i] = (rand() * 2 - 1) * cfg.halfY;
-      this.posZ[i] = (rand() * 2 - 1) * cfg.halfZ;
+      this.posX[i] = this.home.x + (rand() * 2 - 1) * this.halfX;
+      const y = this.home.y + (rand() * 2 - 1) * this.halfY;
+      this.posY[i] = y < yMin ? yMin : y;
+      this.posZ[i] = this.home.z + (rand() * 2 - 1) * this.halfZ;
       // random unit direction * speed
       const u = rand() * 2 - 1;
       const t = rand() * Math.PI * 2;
@@ -74,6 +90,16 @@ export class Flock {
   }
 
   get count(): number { return this.n; }
+
+  /** Floating-origin rebase: shift every position (and the home) by (-dx, -dz). */
+  applyOffset(dx: number, dz: number): void {
+    this.home.x -= dx;
+    this.home.z -= dz;
+    for (let i = 0; i < this.n; i++) {
+      this.posX[i] -= dx;
+      this.posZ[i] -= dz;
+    }
+  }
 
   step(dt: number, influence?: Influence): void {
     const c = this.cfg;
@@ -138,10 +164,13 @@ export class Flock {
         }
       }
 
-      // soft boundary: steer back toward center near the edges
-      ax += boundaryAxis(xi, c.halfX, c.boundaryMargin, c.boundaryTurnForce);
-      ay += boundaryAxis(yi, c.halfY, c.boundaryMargin, c.boundaryTurnForce);
-      az += boundaryAxis(zi, c.halfZ, c.boundaryMargin, c.boundaryTurnForce);
+      // soft boundary: steer back toward the flock's home near the roam edges
+      ax += boundaryAxis(xi - this.home.x, this.halfX, c.boundaryMargin, c.boundaryTurnForce);
+      ay += boundaryAxis(yi - this.home.y, this.halfY, c.boundaryMargin, c.boundaryTurnForce);
+      az += boundaryAxis(zi - this.home.z, this.halfZ, c.boundaryMargin, c.boundaryTurnForce);
+      // soft terrain floor: same ramp shape, pushing up when below floorY + margin
+      const fm = this.floorY + c.boundaryMargin;
+      if (yi < fm) ay += c.boundaryTurnForce * ((fm - yi) / c.boundaryMargin);
 
       this.accX[i] = ax; this.accY[i] = ay; this.accZ[i] = az;
     }
@@ -176,7 +205,8 @@ function steer(
   return { x: sx, y: sy, z: sz };
 }
 
-// Returns an inward force component when `p` is within `margin` of ±half.
+// Returns an inward force component when `p` (already center-relative) is
+// within `margin` of ±half.
 function boundaryAxis(p: number, half: number, margin: number, force: number): number {
   const hi = half - margin;
   if (p > hi) return -force * ((p - hi) / margin);

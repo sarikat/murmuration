@@ -4,138 +4,131 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-08-01_
+_Last updated: 2026-08-15_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**Goal:** pick the next milestone. Designed & ready / candidates:
-- **Milestone 3 — Peer behaviour** (ADR 0009 + spec): make peer mode *influence
-  without convergence* (it still eventually collapses — user OK'd deferring). Has
-  a design; needs a TDD plan → build.
-- **Audio** or **Night/Storms** weather moods — saved as future milestones.
-- **Vibe-tuning** the beauty moods richer (knobs below), or more flight-feel
-  tuning (knobs below).
-
-The **flight-feel pass is built** (branch `flight-feel-pass`, NOT yet merged —
-awaiting the user's feel sign-off). If happy, merge it first:
-`gh auth switch --user sarikat`, then finish `flight-feel-pass` → `main`.
-(The beauty pass already merged to `main`.)
+**The infinite procedural world is BUILT (this working tree, not yet committed/
+merged — awaiting the user's playtest sign-off).** The fixed box is gone:
+endless deterministic forest terrain, region-seeded multiple flocks, soft
+no-crash ground, floating origin. 83 tests green, typecheck clean.
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
-   `docs/ARCHITECTURE.md` → ADRs (skim; 0009 peer, 0010 beauty, 0011 flight-feel).
-2. Keep `src/sim/` pure (ADR 0001); appearance/feel lives in `render/`, `camera/`,
-   `input/`.
+   `docs/ARCHITECTURE.md` → ADRs 0012 (infinite world), 0013 (multi-flock),
+   0014 (floating origin).
+2. Playtest checklist (`npm run dev`, `?warmup=300`): god-orbit shows hills +
+   tree silhouettes fading into haze (no pop-in/seams, `M` crossfade smooth);
+   fly mode streams terrain forever; diving at the ground pulls up gently
+   (never a crash); ~2–4 km of flight finds new flocks emerging from the haze;
+   predator/peer works on whichever flock is near; leaving + returning shows
+   the identical flock/terrain; reload + same path = identical world. FPS via
+   `` ` `` HUD: target 60 with 3 flocks + ~100 chunks.
+3. If the user signs off: commit + merge (remember `gh auth switch --user
+   sarikat`). Note `flight-feel-pass` branch state — this work was built on top
+   of the flight-feel code in the working tree.
+4. Keep `src/sim/` pure (ADR 0001). World-gen sampling used by the sim lives in
+   pure sim modules (`noise/terrain/worldGen/flockManager`).
 
-Sanity baseline: `npm test` = 46 passing, `npm run typecheck` clean, working tree
-clean. `main` has M1/M2 + beauty; `flight-feel-pass` adds the flight-feel pass.
-
-**Tuning knobs** (all in `src/render`/`camera`/`input`, no sim):
-- *Beauty moods* — `render/environment/moods.ts` (turbidity/rayleigh/elevation →
-  sky colour+saturation; `flockTint` → bird darkness; mie* → sun glow size);
-  `sceneEnv.ts` `toneMappingExposure` (0.42) + `UnrealBloomPass(0.22, 0.4, 0.95)`.
-  Sky reads pale near the horizon at low sun — richer colour needs higher rayleigh
-  or a gradient overlay.
-- *Flight feel* — `camera/flightCamera.ts` (`back` 42, `above` 15, `rollFactor`
-  0.4); `input/flightController.ts` (`sensitivity` 0.22, `LOOK_SENS`, `LOOK_LIMIT`);
-  `render/radialBlurPass.ts` (0.35 edge coefficient); `sim/playerBird.ts`
-  `defaultPlayerConfig` (yawRate 2.4, pitchRate 1.8, maxBank 0.6 — pure, tested).
+**Tuning knobs for the world** (playtest-driven):
+- *Terrain shape* — `sim/terrain.ts` `defaultTerrainConfig` (baseY −140,
+  amplitude 90, scale 600, octaves 4).
+- *Forest* — `sim/worldGen.ts` (trees/chunk 20–50, sizes 18–35 × r5–9);
+  chunk draw distance in `render/terrain/chunkManager.ts` (keep 1800/drop 2100,
+  2 builds/frame, 32 segments).
+- *Flock scatter* — `sim/worldGen.ts` `FLOCK_PROBABILITY` 0.45, count 300–600,
+  home +120–180 over terrain max; activation radii in `sim/flockManager.ts`
+  (2000/2600, cap 3).
+- *Ground/ceiling feel* — `sim/playerBird.ts` (GROUND_MARGIN 35,
+  GROUND_PITCH_RATE 2.6, GROUND_LIFT 45, CEILING 350/450).
+- *Haze* — `render/environment/moods.ts` per-mood fog near/far (must stay
+  < 1800 chunk radius) + `terrain`/`trees` colours.
 
 ## Where things stand
 
-- **Milestone 1 complete and merged** (`bd83cb2`): full 3D God-mode murmuration
-  (spatial hash, InstancedMesh, OrbitControls, predator sphere, cockpit, metrics).
-- **Milestone 2 (embodied flight) complete and merged.** Fly a bird with the
-  flock: pure `PlayerBird` flight dynamics + `Influence` (generalized the M1
-  predator into `predator|peer`), a third-person chase camera, pointer-lock
-  flight controls, a distinct player-bird mesh, and a God↔Fly mode switch. God
-  mode is unchanged from M1 (verified: 1200 birds, pol 0.972, nnd 15.5). 23 tests,
-  typecheck clean. Post-playtest refinements: **bird-like flight** (glide drag +
-  flap surge, slower start 40 / cap 150 — no more flying straight into walls); an
-  **orientation environment** (gradient sky, ground grid, brighter bounds — the
-  void was disorienting); **peer no longer collapses** the flock (interim, see M3);
-  snappier steer sensitivity.
-  Controls: `F` fly · click-lock mouse · mouse steer · `W`/`Shift` throttle ·
-  `Space` flap · `P` predator/peer · `Esc` god.
-- **Beauty pass (environment) — BUILT, on `beauty-pass-environment`, not yet
-  merged** (awaiting the user's vibe sign-off). Three moods (dawn/golden/dusk)
-  cycled with `M` and a 2s crossfade; procedural three.js `Sky`; drifting
-  billboard clouds (procedural sprite — clone-safe, no asset file); soft bloom;
-  per-mood fog/lights + a flock tint so birds read on bright skies; `` ` ``/`~`
-  clean-view toggle hides the dev HUD; HUD shows the current mood. Render-only —
-  sim untouched, 37 tests green. Pure mood/crossfade math is unit-tested
-  (`moods.ts`). Built via subagent-driven dev (3 chunks, spec+quality review
-  each). Bloom/exposure tuned down so bright moods glow softly, not blow out.
-- **Beauty pass — MERGED to `main`** (c12bcd0). Three moods (dawn/golden/dusk),
-  procedural sky, drifting clouds, soft bloom, clean-view toggle, per-mood tint.
-- **Flight-feel pass — BUILT, on `flight-feel-pass`, not yet merged** (awaiting
-  the user's feel sign-off). Cinematic flight: the camera rolls subtly into banks;
-  hold `C` to look around without changing heading (eases back on release);
-  peripheral radial blur scales with speed (off in God mode); refined behind+above
-  chase framing. Render/input only — sim untouched, 46 tests green. Pure feel math
-  (`render/flightFeel.ts`) unit-tested. Built via subagent-driven dev (2 chunks +
-  spec/quality review each); reviews clean (verified no NaN when flying vertical —
-  pitch clamps to ±80°; steering fully suppressed during free-look; blur 0 in God).
+- **M1 + M2 + beauty pass merged to `main`**; **flight-feel pass** built on
+  `flight-feel-pass` (user said "really pretty", branch state pre-dates this
+  session — check `git status`/branch before committing).
+- **Infinite procedural world — BUILT this session (2026-08-15), unmerged.**
+  See ADRs 0012–0014. Summary:
+  - `sim/noise.ts` + `sim/terrain.ts` + `sim/worldGen.ts` — pure, absolute-coord
+    deterministic terrain/trees/flock-spec generation (world seed = 1 in main).
+  - `sim/flock.ts` — `new Flock(cfg, spawn)`: shared live `BoidsConfig`
+    (sliders affect all flocks) + per-flock `FlockSpawn`; home-relative soft
+    boundary + soft flat terrain floor; `applyOffset`.
+  - `sim/flockManager.ts` — ≤3 active flocks (2000u activate / 2600u drop,
+    30-step rescan, nearest wins); single influence passed to all.
+  - `sim/playerBird.ts` — X/Z clamps deleted; soft ground pull-up (35u margin,
+    never below terrain+6), soft ceiling 350 / hard 450; optional
+    `HeightSampler` injected (render-space adapter in main).
+  - `render/terrain/chunkManager.ts` — streamed displaced planes + instanced
+    cone conifers; seamless (shared-edge sampling); mood-tinted.
+  - `render/flocksRenderer.ts` — one pooled InstancedMesh (1800) for all
+    flocks; `flockRenderer.ts` deleted.
+  - Moods: fog retuned dense (dawn 100/1500 · golden 120/1600 · dusk 80/1300)
+    + per-mood `terrain`/`trees` colours; Grid/Box helpers removed.
+  - Clouds re-center + wrap around the follow point; predator drag height is
+    follow-point-relative; god orbit target jumps to the player on Esc.
+  - Floating origin in `main.ts`: |follow| > 16000 → shift everything by
+    REGION_SIZE multiples (~1/s check); `applyOffset` on manager/chunks/clouds.
+  - HUD: birds/flocks (active) + "nearest flock" pol/NND.
+- **Verified:** 83 tests green, typecheck clean, headless captures show hills +
+  tree silhouettes + haze with 3 active flocks (pol 0.95 on nearest at warmup
+  600). Full interactive playtest (feel of pull-up, fog tuning, FPS) is the
+  remaining gate.
 - **Repo:** private GitHub `sarikat/murmuration`, remote `origin`.
-- **Tooling:** `playtest-capture` works for God-mode capture. For fly mode / a
-  specific mood / speed effects, a temporary patch forces the state before a
-  headless screenshot (`?mood=N`, `?fly=1`) — always reverted after.
 
-## Roadmap after M2
+## Roadmap
 
-Two designed-and-ready candidate milestones (user picks order):
-
-- **Milestone 3 — Peer behavior** (designed 2026-08-01: ADR 0009 + spec
-  `docs/superpowers/specs/2026-08-01-murmuration-milestone-3-peer-behavior-design.md`).
-  Make the peer role *influence without convergence* — lead the flock's heading
-  and shape it while it keeps natural spacing (no clumping onto you). M2 ships an
-  interim `PEER_COHESION = 0.15` stopgap in `flock.ts`; M3 replaces it with real
-  spacing-preserving leadership + tests ("steers heading" AND "NND stays near
-  baseline"). Needs brainstorm → TDD plan → build.
-- **Beauty pass** (user explicitly wants this): richer skybox/atmosphere/lighting
-  + varied, animated bird species + backdrops. M2 added a functional orientation
-  environment (gradient sky, ground grid, brighter bounds); this makes it
-  genuinely gorgeous.
-
-Then: scoring/objectives · first-person camera · obstacles/wind · bigger flock
-(topological neighbors + GPU) · tooling (`metrics-loop` + record/replay).
+- **User playtest + merge of the infinite world** (this work).
+- **Milestone 3 — Peer behaviour** (ADR 0009 + spec): influence without
+  convergence. Designed, not built.
+- Ambient audio · Night/Storms moods · bird visuals · scoring — see Deferred
+  in ARCHITECTURE.md.
 
 ## Open questions / not yet decided
 
-- Peer leadership mechanism (personal-space bubble vs. distance falloff vs.
-  lead-point-ahead) — the core of Milestone 3; see ADR 0009.
-- Exact player-bird mesh/appearance and how distinct it looks from the flock.
-- Fly-mode wall behavior: hard clamp (current) vs. a gentle auto-turn-away.
-- Whether to add the Stop-hook auto-update + `/handoff` skill (offered, deferred).
+- Whether flocks should persist their evolved state across deactivation
+  (currently they respawn deterministically from the spec — invisible beyond
+  fog, but a purist might want continuity; see ADR 0013 consequences).
+- Whether distant flocks should be teased (e.g. faint far-off murmuration
+  shimmer beyond activation range) to aid discovery.
+- Peer leadership mechanism (M3, ADR 0009).
+- Player-bird mesh/appearance distinctness.
 
 ## Custom tooling — just-in-time (decided 2026-07-26)
 
-Do NOT clone a big fleet of agents/skills. Most generic needs are already covered
-by built-in Claude Code + superpowers (Plan agent, writing-plans,
-systematic-debugging, /code-review, Explore, deep-understanding). Build only
-murmuration-specific tools, when the code that needs them exists:
+Do NOT clone a big fleet of agents/skills. Build only murmuration-specific
+tools when the code that needs them exists:
 
-- **`playtest-capture`** — DONE (headless screenshot skill).
-- **`metrics-loop`** — TODO once the 3D sim exists: run the headless sim across
-  parameter sets, compute polarization/spread, report the best. This is the
-  AI-orchestration tuning engine.
-- **`sim-doctrine` reviewer** — TODO once there's more sim code: enforce ADR-0001
-  (no Three.js/DOM in `src/sim/`), determinism intact, invariants +
-  spatial-hash-correctness tests green.
+- **`playtest-capture`** — DONE (headless screenshot skill; works for the new
+  world — terrain/flocks visible at `?warmup=300+`).
+- **`metrics-loop`** — TODO: run the headless sim across parameter sets,
+  compute polarization/spread, report the best.
+- **`sim-doctrine` reviewer** — TODO: enforce ADR-0001 (no Three.js/DOM in
+  `src/sim/`), determinism intact, invariants green.
 
 ## Valuable context / gotchas
 
-- **Dev env is temporary.** Everything must survive `git clone` + `npm install`
-  on a fresh machine in a few weeks. Node pinned in `.nvmrc`; lockfile committed.
-- **Two GitHub accounts on this machine:** `sarika4d` and `sarikat`. This repo
-  belongs to **`sarikat`** — ensure `gh auth switch --user sarikat` before pushing.
-- **Headless screenshot recipe** (software WebGL): run Chrome with
-  `--headless=new --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`
-  and load `http://localhost:5173/?warmup=2500` to capture an already-organized
-  flock. Plain `--disable-gpu` gives no WebGL context; virtual-time-budget does
-  NOT advance the rAF sim, which is why `?warmup=N` exists. `capture.sh` only
-  passes `?warmup`; to screenshot a specific mood, invoke Chrome directly with
-  `?warmup=2500&mood=N` (needs the temporary `?mood=N` patch in main.ts — revert
-  it after).
+- **Dev env is temporary.** Everything must survive `git clone` + `npm install`.
+  Node pinned in `.nvmrc`; lockfile committed.
+- **Two GitHub accounts:** repo belongs to **`sarikat`** — `gh auth switch
+  --user sarikat` before pushing.
+- **Headless screenshots:** `--headless=new --use-gl=angle
+  --use-angle=swiftshader --enable-unsafe-swiftshader` + `?warmup=N`
+  (see `.claude/skills/playtest-capture`).
+- **World determinism rules:** all generation reads ABSOLUTE coords (float64)
+  hashed with the world seed — never store world state, never seed from
+  render-space coords. `valueNoise2` must use `Math.floor` (not `|0`) or
+  negative coords seam. `REGION_SIZE` must stay an exact multiple of
+  `CHUNK_SIZE` (rebase alignment), and rebase shifts must be REGION_SIZE
+  multiples.
+- **Fog is linear on purpose** (zero visibility at `far`); keep every mood's
+  `fog.far` below the 1800 chunk radius and 2000 flock radius or streaming
+  becomes visible.
+- **Sky dome is a 450000-scale box at the origin** — safe because rebase caps
+  render coords at ~17k. If you raise REBASE_LIMIT, check the sky.
+- New systems that store world-space render positions must join the
+  floating-origin rebase (ADR 0014).
 
 ## Log (append-only)
 
@@ -211,3 +204,20 @@ murmuration-specific tools, when the code that needs them exists:
   + quality review each: PASS (no blockers; verified no NaN flying vertical, no
   steer leak during free-look, blur 0 in God). 46 tests green, typecheck clean, sim
   untouched. **Not merged — awaiting user feel sign-off.**
+- 2026-08-15 — Built the **infinite procedural world** (ADRs 0012–0014), phased
+  so the game ran after every phase. P0: pure `noise.ts` (hash2/valueNoise2/fbm2,
+  negative-coord seam tests) + `terrain.ts`. P1: `worldGen.ts` (trees + flock
+  specs), `render/terrain/chunkManager.ts` (1800/2100 streaming, ≤2 builds/frame,
+  seamless shared-edge sampling, instanced conifers), dense per-mood fog
+  (1300–1600) + terrain/tree colours, Grid/Box helpers removed. P2: player freed —
+  X/Z clamps deleted, soft ground pull-up (35u, floor terrain+6) + ceiling
+  (350/450), god target follows player, predator height follow-relative. P3:
+  `Flock(cfg, spawn)` split (shared live cfg for all flocks), home-relative
+  boundary + soft flat terrain floor, `flockManager.ts` (≤3 active, 2000/2600
+  hysteresis, deterministic walk-path + respawn tests), pooled `flocksRenderer`
+  (1800), old single-flock path deleted, HUD → nearest-flock metrics. P4: clouds
+  re-center/wrap on the follow point. P5: floating origin (16000 threshold,
+  REGION_SIZE-multiple shifts, applyOffset across manager/chunks/clouds/cameras).
+  P6: ADRs 0012–0014 + ARCHITECTURE/HANDOFF rewritten. 83 tests green, typecheck
+  clean, headless captures verified (terrain+trees+haze, 3 active flocks).
+  **Not committed/merged — awaiting user playtest of feel (pull-up, haze, FPS).**

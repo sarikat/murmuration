@@ -3,9 +3,13 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import type { BoidsConfig } from '../sim/flock';
 import { Environment } from './environment/environment';
 import { createRadialBlurPass } from './radialBlurPass';
+
+// Initial god-camera vantage and the cloud-field extents. The world itself is
+// infinite; these only shape the first view and the decorative cloud volume.
+const START_EYE = { x: 0, y: 195, z: 440 };
+const CLOUD_HALF = { x: 220, y: 130, z: 220 };
 
 export interface SceneEnv {
   scene: THREE.Scene;
@@ -17,11 +21,11 @@ export interface SceneEnv {
   setBlur(strength: number): void;
 }
 
-export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): SceneEnv {
+export function createSceneEnv(canvas: HTMLCanvasElement): SceneEnv {
   const scene = new THREE.Scene();
 
   const camera = new THREE.PerspectiveCamera(60, 1, 1, 800000);
-  camera.position.set(0, cfg.halfY * 1.5, cfg.halfZ * 2.0);
+  camera.position.set(START_EYE.x, START_EYE.y, START_EYE.z);
   camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -30,19 +34,7 @@ export function createSceneEnv(canvas: HTMLCanvasElement, cfg: BoidsConfig): Sce
   renderer.toneMappingExposure = 0.42; // pulled back so bright moods don't blow out (calm, not glary)
 
   // The environment owns sky, clouds, fog, and lights (mood-driven).
-  const environment = new Environment(scene, cfg.halfX, cfg.halfY, cfg.halfZ);
-
-  // Keep a faint ground grid + bounds for orientation while flying.
-  const grid = new THREE.GridHelper(cfg.halfX * 3, 30, 0x54709c, 0x2a3a58);
-  grid.position.y = -cfg.halfY;
-  (grid.material as THREE.Material).transparent = true;
-  (grid.material as THREE.Material).opacity = 0.35;
-  scene.add(grid);
-  const box = new THREE.Box3(
-    new THREE.Vector3(-cfg.halfX, -cfg.halfY, -cfg.halfZ),
-    new THREE.Vector3(cfg.halfX, cfg.halfY, cfg.halfZ),
-  );
-  scene.add(new THREE.Box3Helper(box, new THREE.Color(0x3f5f96)));
+  const environment = new Environment(scene, CLOUD_HALF.x, CLOUD_HALF.y, CLOUD_HALF.z);
 
   // Bloom composer for the soft sun/atmosphere glow.
   const composer = new EffectComposer(renderer);

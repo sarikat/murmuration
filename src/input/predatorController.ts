@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import type { Influence } from '../sim/influence';
 
-// Maps the cursor onto a horizontal plane (y = height) inside the volume.
+// How far above/below the follow point the drag plane may be scrolled.
+const HEIGHT_RANGE = 130;
+
+// Maps the cursor onto a horizontal plane (y = height) near the follow point.
 // Scroll wheel (with Shift) raises/lowers the plane. Left-drag activates flee.
 export class PredatorController {
   private readonly ray = new THREE.Raycaster();
@@ -14,7 +17,9 @@ export class PredatorController {
     private dom: HTMLElement,
     private camera: THREE.Camera,
     private influence: Influence,
-    private halfY: number,
+    // The world is infinite now, so the drag plane's height is clamped
+    // relative to the current follow point's altitude, not an absolute box.
+    private getCenterY: () => number,
     // In fly mode the player bird governs the influence; this guard makes the
     // God-mode drag controls inert so they can't fight/corrupt the shared object.
     private enabled: () => boolean = () => true,
@@ -43,6 +48,7 @@ export class PredatorController {
     if (!this.enabled()) return;
     if (!e.shiftKey) return; // plain wheel = zoom (OrbitControls); Shift+wheel = predator height
     e.preventDefault();
-    this.height = THREE.MathUtils.clamp(this.height - Math.sign(e.deltaY) * 8, -this.halfY, this.halfY);
+    const cy = this.getCenterY();
+    this.height = THREE.MathUtils.clamp(this.height - Math.sign(e.deltaY) * 8, cy - HEIGHT_RANGE, cy + HEIGHT_RANGE);
   };
 }

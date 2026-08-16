@@ -52,7 +52,8 @@ export class Environment {
     this.fading = true;
   }
 
-  update(dt: number): void {
+  /** `centerX/centerZ`: the follow point the cloud deck re-centers on. */
+  update(dt: number, centerX = 0, centerZ = 0): void {
     if (this.fading) {
       this.elapsed += dt;
       const t = crossfadeT(this.elapsed, CROSSFADE_SECONDS);
@@ -60,7 +61,12 @@ export class Environment {
       this.applyMood(this.current);
       if (t >= 1) this.fading = false;
     }
-    this.clouds.update(dt);
+    this.clouds.update(dt, centerX, centerZ);
+  }
+
+  /** Floating-origin rebase hook (clouds are the only positioned children). */
+  applyOffset(dx: number, dz: number): void {
+    this.clouds.applyOffset(dx, dz);
   }
 
   private applyMood(m: Mood): void {
