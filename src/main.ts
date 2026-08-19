@@ -104,6 +104,16 @@ function followPos(): { x: number; y: number; z: number } {
   return modeManager.mode === 'fly' ? playerBird.pos : god.controls.target;
 }
 
+// Optional `?fly=1`: start in fly mode. Headless capture cannot press F, and
+// the player bird is hidden in God mode, so without this a screenshot of the
+// bird is impossible. Same purpose as `?warmup=N` below.
+if (new URLSearchParams(location.search).get('fly') === '1') modeManager.set('fly');
+// Optional `?mood=N`: advance N moods before first paint, so headless capture
+// can reach golden/dusk (there is no way to press M).
+for (let i = 0; i < (parseInt(new URLSearchParams(location.search).get('mood') ?? '0', 10) || 0); i++) {
+  env.environment.cycleMood();
+}
+
 // Optional warmup: advance the sim N steps before the first render (for screenshots).
 const warmup = parseInt(new URLSearchParams(location.search).get('warmup') ?? '0', 10);
 for (let s = 0; s < warmup; s++) manager.update(1 / 60, followPos(), influence);
@@ -172,7 +182,7 @@ function frame(now: number) {
     // In fly mode the influence rides the player bird; don't draw the red
     // predator sphere on top of them (it's the God-mode drag cursor).
     predR.setVisible(false);
-    playerBirdRenderer.update(playerBird);
+    playerBirdRenderer.update(playerBird, env.environment.mood.wraithRim);
   } else {
     predR.update(influence);
     god.update();

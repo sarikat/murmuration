@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Capture a screenshot of the running Murmuration dev app via headless Chrome.
-# Usage: capture.sh [WARMUP] [OUT_PATH] [PORT]
+# Usage: capture.sh [WARMUP] [OUT_PATH] [PORT] [EXTRA_QUERY]
+# EXTRA_QUERY is appended to the URL, e.g. "fly=1&solidity=0".
 set -euo pipefail
 
 WARMUP="${1:-2500}"
 OUT="${2:-/tmp/murmuration-capture.png}"
 PORT="${3:-5173}"
+EXTRA="${4:-}"
 URL="http://localhost:${PORT}/?warmup=${WARMUP}"
+[ -n "$EXTRA" ] && URL="${URL}&${EXTRA}"
 
 # Locate a Chrome/Chromium binary (macOS paths first, then PATH).
 CHROME=""

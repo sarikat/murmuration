@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { PlayerBird } from '../sim/playerBird';
+import { initialWraithState, stepWraith, wraithVisuals } from './wraith';
+import { createWraithMaterial, setFrayAttribute, type WraithUniforms } from './wraithMaterial';
 
 const FORWARD = new THREE.Vector3(0, 0, 1);
 
@@ -31,20 +33,29 @@ export class PlayerBirdRenderer {
   private lastTime = -1;
   private prevSpeed = -1;
   private flapT = FLAP_BURST; // start settled in a glide
+  private readonly uniforms: WraithUniforms[] = [];
+  private wraith = initialWraithState();
+  private elapsed = 0; // wall-clock seconds, drives the dissolve drift
+  /** `?solidity=0.0..1.0` pins solidity for headless capture (see the
+   *  playtest-capture skill). NaN when absent, meaning "simulate normally". */
+  private readonly forcedSolidity =
+    Number(new URLSearchParams(location.search).get('solidity') ?? NaN);
 
   constructor(scene: THREE.Scene) {
     // Shadowy palette: near-black with a whisper of violet so the silhouette
     // still reads against dark terrain; feathers slightly warmer than body.
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x16121f, roughness: 0.95, metalness: 0, flatShading: true,
-      emissive: 0x0d0a16, emissiveIntensity: 0.6,
-    });
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1526, roughness: 0.95, metalness: 0, flatShading: true,
-      emissive: 0x0d0a16, emissiveIntensity: 0.6, side: THREE.DoubleSide,
-    });
-    const beakMat = new THREE.MeshStandardMaterial({ color: 0x3a3050, roughness: 0.8, flatShading: true });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb347 }); // amber — catches the bloom pass
+    const bodyW = createWraithMaterial({ color: 0x16121f, emissive: 0x0d0a16, doubleSide: false });
+    const wingW = createWraithMaterial({ color: 0x1a1526, emissive: 0x0d0a16, doubleSide: true });
+    // The beak takes the wraith material so it catches the rim, but its aFray
+    // is 0 everywhere ('body'), so it never frays.
+    const beakW = createWraithMaterial({ color: 0x3a3050, emissive: 0x0d0a16, doubleSide: false });
+    const bodyMat = bodyW.material;
+    const wingMat = wingW.material;
+    const beakMat = beakW.material;
+    this.uniforms.push(bodyW.uniforms, wingW.uniforms, beakW.uniforms);
+    // Amber eyes stay MeshBasic and untouched — the constant identity anchor
+    // that survives at every level of dissolve.
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb347 }); // catches the bloom pass
 
     // Body: lathed fusiform profile, axis along +Z (nose forward).
     const profile: THREE.Vector2[] = [
@@ -57,6 +68,7 @@ export class PlayerBirdRenderer {
     ];
     const bodyGeom = new THREE.LatheGeometry(profile, 8);
     bodyGeom.rotateX(Math.PI / 2); // lathe axis Y → Z
+    setFrayAttribute(bodyGeom, 'body');
     const body = new THREE.Mesh(bodyGeom, bodyMat);
 
     // Head + hooked beak + eyes.
@@ -67,6 +79,8 @@ export class PlayerBirdRenderer {
     beak.geometry.rotateX(Math.PI / 2); // point +Z
     beak.position.set(0, 0.24, 2.12);
     beak.rotation.x = 0.35; // hooked downward
+    setFrayAttribute(head.geometry, 'body');
+    setFrayAttribute(beak.geometry, 'body');
     const eyeGeom = new THREE.SphereGeometry(0.055, 6, 6);
     const eyeL = new THREE.Mesh(eyeGeom, eyeMat);
     const eyeR = new THREE.Mesh(eyeGeom, eyeMat);
@@ -74,7 +88,9 @@ export class PlayerBirdRenderer {
     eyeR.position.set(0.15, 0.38, 1.86);
 
     // Tail: notched fan, horizontal, sweeping back (−Z).
-    const tail = new THREE.Mesh(makeTailGeometry(), wingMat);
+    const tailGeom = makeTailGeometry();
+    setFrayAttribute(tailGeom, 'tail');
+    const tail = new THREE.Mesh(tailGeom, wingMat);
     tail.position.set(0, 0, -1.7);
     tail.rotation.x = -0.06; // slight downward set
 
@@ -86,6 +102,8 @@ export class PlayerBirdRenderer {
     // symmetrically without hand-mirrored math.
     const innerGeom = makeInnerWingGeometry();
     const outerGeom = makeOuterWingGeometry();
+    setFrayAttribute(innerGeom, 'innerWing');
+    setFrayAttribute(outerGeom, 'outerWing');
     const buildWing = () => {
       const shoulder = new THREE.Group();
       shoulder.position.set(0.35, 0.18, 0.45);
@@ -114,7 +132,7 @@ export class PlayerBirdRenderer {
 
   setVisible(v: boolean): void { this.root.visible = v; }
 
-  update(bird: PlayerBird): void {
+  update(bird: PlayerBird, rimHex: number): void {
     this.root.position.set(bird.pos.x, bird.pos.y, bird.pos.z);
     this.dir.set(bird.vel.x, bird.vel.y, bird.vel.z);
     if (this.dir.lengthSq() > 1e-6) {
@@ -130,9 +148,25 @@ export class PlayerBirdRenderer {
     this.lastTime = now;
 
     // A sudden speed jump is the sim's flap impulse — start a wingbeat burst.
-    if (this.prevSpeed >= 0 && bird.speed - this.prevSpeed > FLAP_DETECT) this.flapT = 0;
+    const speedDelta = this.prevSpeed >= 0 ? bird.speed - this.prevSpeed : 0;
+    if (speedDelta > FLAP_DETECT) this.flapT = 0;
     this.prevSpeed = bird.speed;
     this.flapT += dt;
+
+    // Effort solidifies: drag always pulls speed down, so a positive delta is
+    // exertion — a big jump is a flap, a small sustained one is held throttle.
+    this.elapsed += dt;
+    this.wraith = stepWraith(this.wraith, speedDelta, dt);
+    const solidity = Number.isFinite(this.forcedSolidity)
+      ? this.forcedSolidity
+      : this.wraith.solidity;
+    const { dissolve, rimIntensity } = wraithVisuals(solidity);
+    for (const u of this.uniforms) {
+      u.uDissolve.value = dissolve;
+      u.uRimIntensity.value = rimIntensity;
+      u.uRimColor.value.setHex(rimHex);
+      u.uTime.value = this.elapsed;
+    }
 
     const burst = Math.max(0, 1 - this.flapT / FLAP_BURST); // 1 → 0 over the burst
     const beat = Math.sin(this.flapT * Math.PI * 2 * FLAP_FREQ) * FLAP_AMPLITUDE * burst;
