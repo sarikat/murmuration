@@ -8,21 +8,36 @@ _Last updated: 2026-08-18_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**The wraith pass is DESIGNED, not built.** ADR 0015 + spec
-(`docs/superpowers/specs/2026-08-18-murmuration-wraith-pass-design.md`) are
-committed on branch `wraith-pass`. Next step is the implementation plan
-(writing-plans), then build.
+**The wraith pass is BUILT on branch `wraith-pass`, not merged.** The remaining
+gate is your interactive feel playtest: the attack/decay curve, and whether the
+ghost↔material transition reads while actually flying. 109 tests green,
+typecheck clean, `src/sim/` untouched.
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
    `docs/ARCHITECTURE.md` → ADR 0015 → the wraith spec.
-2. The pass is **render-only**; `src/sim/` is untouched, so ADR 0001 holds by
-   construction.
+2. Playtest: `npm run dev -- --port 5180 --strictPort`, press `F`, then glide
+   (should come apart) and flap hard (should materialize). Cycle moods with `M`.
+3. If the feel is right, merge. If not, the tuning knobs are below.
 
-**⚠️ The procedural shadowy eagle was uncommitted working-tree state on `main`
-until 2026-08-18.** Committed version was a gold `ConeGeometry`. It is now
-committed on `wraith-pass` as its own commit — the wraith pass builds directly
-on its wing/tail local coordinates. If that commit is ever lost, the fray-weight
-table in the spec has nothing to map onto.
+**Headless capture is a weak instrument for this pass** — the render loop
+advances a nondeterministic number of frames under Chrome's virtual time, so two
+captures are never the same world state and cannot be A/B'd. The bird is also
+only ~15px at the 42u chase distance. Verification was done by temporarily
+scaling the bird 10× (reverted). Query params exist to help: `?fly=1` (the bird
+is hidden in God mode), `?solidity=0..1`, `?mood=N`, and `capture.sh` takes an
+EXTRA_QUERY 4th arg.
+
+**Wraith tuning knobs:**
+- *Feel* — `render/wraith.ts`: `EFFORT_GAIN` 0.007 (one flap charges ~0.35 —
+  deliberately partial), `CHARGE_HALF_LIFE` 1.75s (MUST stay above
+  playerBirdRenderer's `FLAP_BURST` 0.9s or solidity flickers inside a single
+  wingbeat), `ATTACK_TAU` 0.05s, `MAX_DISSOLVE` 0.65 (the legibility floor —
+  keeps the erosion front outboard of the wrist), `RIM_MIN`/`RIM_MAX` 0.35/1.0.
+- *Look* — `render/wraithMaterial.ts`: `EDGE_WIDTH` 0.12, `NOISE_SCALE` 3.5
+  (tatter coarseness), `NOISE_DRIFT` 0.08, `RIM_POWER` 3.0.
+- *Colour* — per-mood `wraithRim` in `render/environment/moods.ts`
+  (dawn 0xffb7c8 · golden 0xffc070 · dusk 0xff8a5a). Each is asserted to
+  out-luminate its own mood's fog.
 
 Dev-server note: the sarikatt project often occupies ports 5173/5174 on this
 machine — run murmuration on its own port, e.g.
@@ -46,6 +61,13 @@ machine — run murmuration on its own port, e.g.
 
 - **M1 + M2 + beauty pass + flight-feel pass merged to `main`** (flight-feel
   merged as `05ea69c`).
+- **Wraith pass — BUILT on `wraith-pass`, not merged** (2026-08-18, ADR 0015).
+  `render/wraith.ts` (PURE: two-state charge/solidity, effort = positive speed
+  delta, 23 tests) · `render/wraithMaterial.ts` (onBeforeCompile discard +
+  burning edge + fresnel rim on MeshStandardMaterial, keeping three's fog) ·
+  per-mood `wraithRim` · `playerBirdRenderer` writes an `aFray` vertex attribute
+  and drives the uniforms. Also committed the procedural shadowy eagle itself,
+  which had been sitting uncommitted on `main`.
 - **Infinite procedural world — MERGED to `main`** (built 2026-08-15, merged
   2026-08-16 via PR #3, `0fd167c`). See ADRs 0012–0014. Summary:
   - `sim/noise.ts` + `sim/terrain.ts` + `sim/worldGen.ts` — pure, absolute-coord
@@ -77,8 +99,6 @@ machine — run murmuration on its own port, e.g.
 
 ## Roadmap
 
-- **Wraith pass** (ADR 0015 + spec): dissolving player bird — solid core,
-  fraying extremities, effort solidifies, per-mood rim. Designed, not built.
 - **Milestone 3 — Peer behaviour** (ADR 0009 + spec): influence without
   convergence. Designed, not built.
 - Ambient audio · Night/Storms moods · bird visuals · scoring — see Deferred
@@ -92,8 +112,6 @@ machine — run murmuration on its own port, e.g.
 - Whether distant flocks should be teased (e.g. faint far-off murmuration
   shimmer beyond activation range) to aid discovery.
 - Peer leadership mechanism (M3, ADR 0009).
-- Player-bird mesh/appearance distinctness — addressed by the wraith pass
-  (ADR 0015), designed but not yet built.
 
 ## Custom tooling — just-in-time (decided 2026-07-26)
 
@@ -241,3 +259,22 @@ tools when the code that needs them exists:
   procedural shadowy eagle was uncommitted on `main`** (committed version was a
   gold cone) and committed it. Baseline at design time: 83 tests green,
   typecheck clean.
+- 2026-08-18 — Built the **wraith pass** (ADR 0015). Executed inline rather than
+  via subagents: two implementer dispatches (haiku, then sonnet) both spawned and
+  then left the roster having produced nothing — no commits, files, or reports —
+  so the controller ruled to run the plan itself. Task 1 `wraith.ts` (PURE, 23
+  tests: single flap must not saturate, decay half-life must exceed FLAP_BURST,
+  dissolve capped so it cannot eat past the wrist). Task 2 per-mood `wraithRim`,
+  asserted to out-luminate each mood's own fog. Task 3 `wraithMaterial.ts` —
+  `onBeforeCompile` injection to inherit three's fog/lighting, `discard` rather
+  than alpha to avoid wing/tail sort flicker, hot edge band feeding the bloom
+  pass. Task 4 wiring + three capture-only query params. **Plan defect found and
+  ruled on:** the plan's capture recipe could not work, because the app starts in
+  God mode where the player bird is hidden — added `?fly=1`. **Verification was
+  hard:** headless captures are nondeterministic (virtual time advances a
+  variable number of frames), and the bird is ~15px at chase distance; confirmed
+  by temporarily scaling it 10× (reverted). At solidity 0 the body core, tail
+  root and both amber eyes survive while the outer wing fragments into
+  rose-rimmed tatters; bloom A/B showed 0 clipped pixels in the bird window at
+  both ends of the range, so the beauty pass's tuning is not re-broken. 109 tests
+  green, typecheck clean, `src/sim/` untouched. **Awaiting user feel playtest.**

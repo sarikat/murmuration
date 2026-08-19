@@ -21,7 +21,10 @@ Node pinned in `.nvmrc`; `package-lock.json` committed. See
 ## Current state (implemented)
 
 **Milestones 1 & 2 + beauty pass + flight-feel pass + the infinite procedural
-world.** The fixed box is gone: an endless, deterministic forest of misty
+world + the wraith pass.** The player bird is a dissolving shadow raptor
+(ADR [0015](adr/0015-wraith-pass-dissolving-player-bird.md)): a solid core whose
+extremities fray into rose-rimmed tatters, materializing under effort and coming
+apart on the glide, rimmed in the current mood's light. The fixed box is gone: an endless, deterministic forest of misty
 conifer hills streams beneath you (ADR [0012](adr/0012-procedural-infinite-world-chunked-terrain.md)),
 with **multiple region-seeded flocks** discovered as you explore
 (ADR [0013](adr/0013-region-seeded-multi-flock-manager.md)) and a **floating
@@ -47,8 +50,11 @@ src/
            (+ *.test.ts)                                   ← pure, 3D, deterministic
   render/  sceneEnv.ts (renderer/camera + bloom & radial-blur composer)
            flocksRenderer.ts (ONE pooled InstancedMesh, capacity 1800, all flocks)
-           predatorRenderer.ts · playerBirdRenderer.ts
+           predatorRenderer.ts · playerBirdRenderer.ts (shadowy eagle; wraith
+           dissolve/rim uniforms driven per frame)
            radialBlurPass.ts · flightFeel.ts (PURE, tested)
+           wraith.ts (PURE, tested — solidity dynamics + fray weights)
+           wraithMaterial.ts (onBeforeCompile dissolve/rim on MeshStandardMaterial)
     terrain/ chunkManager.ts (streams displaced 320u ground planes + instanced
              cone trees around the follow point; keep 1800u / drop 2100u;
              ≤2 builds/frame nearest-first; per-mood setColors; applyOffset)
@@ -56,6 +62,7 @@ src/
                  tree colours — fog far 1300–1600 hides streaming)
                  sky.ts · clouds.ts (deck re-centers on the follow point, wraps)
                  environment.ts (sky+clouds+fog+lights; crossfade; applyOffset)
+                 — moods also carry wraithRim (the mood's light on the player bird)
   camera/  godCamera.ts (OrbitControls) · flightCamera.ts · modeManager.ts
   input/   predatorController.ts (drag plane clamped around the follow point's y)
            flightController.ts
@@ -64,7 +71,8 @@ src/
   main.ts  fixed-timestep loop (DT=1/60); WORLD_SEED → Terrain/FlockManager/
            ChunkManager; follow point = player (fly) or orbit target (god);
            floating-origin rebase (|follow| > 16000 → shift by REGION_SIZE
-           multiples, ~1/s check); ?warmup=N
+           multiples, ~1/s check); ?warmup=N · ?fly=1 · ?mood=N · ?solidity=0..1
+           (the last three are capture-only debug affordances, inert by default)
 ```
 
 Run it: `npm run dev` (→ http://localhost:5173), `npm test`, `npm run typecheck`.
@@ -95,14 +103,18 @@ active bird/flock counts.
 ## Deferred
 
 Peer behaviour that leads without collapse (Milestone 3 — ADR 0009); ambient
-audio; Night/starfield + Storms; fly-through volumetric clouds; bird-visual
-upgrades; flock-bird possession; first-person camera; scoring/objectives;
+audio; Night/starfield + Storms; fly-through volumetric clouds; wingtip smoke
+trails (they compete with the dissolve, and a trail is a buffer of stale world
+positions so it must join the floating-origin rebase — ADR 0014); solidity
+reacting to flock proximity (needs flock queries in the render layer; belongs
+with M3); flock-bird visual treatment; flock-bird possession; first-person
+camera; scoring/objectives;
 obstacles/wind (trees are silhouettes, not colliders); terrain biomes/water;
 persisted flock state across deactivation; GPU compute; topological neighbours.
 
 ## Testing strategy
 
-Headless Vitest over the pure core (83 tests): determinism (seed
+Headless Vitest over the pure core (109 tests): determinism (seed
 reproducibility — flocks, noise, terrain, world layout, manager walk-paths),
 invariants (no NaN, speed bounded, roam bounds, terrain floor, player never
 below terrain+6, ceiling), metrics, spatial-hash correctness property, mood
