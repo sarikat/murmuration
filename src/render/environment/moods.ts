@@ -16,6 +16,7 @@ export interface Mood {
   ambient: { color: number; intensity: number };
   key: { color: number; intensity: number }; // directional "sun" light
   flockTint: number; // multiplied into the flock material so birds read on bright skies
+  wraithRim: number; // player-bird rim + dissolve-edge colour; the mood's light on the wraith
   terrain: { color: number }; // ground chunks — dark desaturated variant of the fog color
   trees: { color: number };   // conifer silhouettes — near-black in the mood palette
 }
@@ -32,6 +33,8 @@ export const MOODS: Mood[] = [
     ambient: { color: 0x8a9ccc, intensity: 0.7 },
     key: { color: 0xffd9c0, intensity: 1.1 },
     flockTint: 0x2a2740,
+    // dawn — rose, reading against the 0xb9a7c9 haze
+    wraithRim: 0xffb7c8,
     terrain: { color: 0x2e2a3e },
     trees: { color: 0x1c1828 },
   },
@@ -42,6 +45,8 @@ export const MOODS: Mood[] = [
     ambient: { color: 0xcaa070, intensity: 0.85 },
     key: { color: 0xffe0a0, intensity: 1.35 },
     flockTint: 0x3a2a18,
+    // golden — warm gold, continuous with the key light
+    wraithRim: 0xffc070,
     terrain: { color: 0x3a2e22 },
     trees: { color: 0x241d14 },
   },
@@ -52,6 +57,8 @@ export const MOODS: Mood[] = [
     ambient: { color: 0x4a3f6a, intensity: 0.6 },
     key: { color: 0xffb98a, intensity: 0.95 },
     flockTint: 0x1a1230,
+    // dusk — hot ember against 0x6a4a72; the strongest contrast of the three
+    wraithRim: 0xff8a5a,
     terrain: { color: 0x241c30 },
     trees: { color: 0x161020 },
   },
@@ -105,6 +112,7 @@ export function lerpMood(a: Mood, b: Mood, t: number): Mood {
     ambient: { color: lerpColor(a.ambient.color, b.ambient.color, k), intensity: lerp(a.ambient.intensity, b.ambient.intensity, k) },
     key: { color: lerpColor(a.key.color, b.key.color, k), intensity: lerp(a.key.intensity, b.key.intensity, k) },
     flockTint: lerpColor(a.flockTint, b.flockTint, k),
+    wraithRim: lerpColor(a.wraithRim, b.wraithRim, k),
     terrain: { color: lerpColor(a.terrain.color, b.terrain.color, k) },
     trees: { color: lerpColor(a.trees.color, b.trees.color, k) },
   };

@@ -103,3 +103,26 @@ describe('nextMoodIndex', () => {
     expect(nextMoodIndex(MOODS.length - 1, MOODS.length)).toBe(0);
   });
 });
+
+describe('wraithRim', () => {
+  it('is specified as a valid colour on every mood', () => {
+    for (const m of MOODS) {
+      expect(m.wraithRim).toBeGreaterThanOrEqual(0);
+      expect(m.wraithRim).toBeLessThanOrEqual(0xffffff);
+    }
+  });
+
+  it('sits above the mood fog in luminance so the dissolve edge separates', () => {
+    // A rim darker than the haze it is seen against would sink into it.
+    const lum = (hex: number) =>
+      0.2126 * ((hex >> 16) & 0xff) + 0.7152 * ((hex >> 8) & 0xff) + 0.0722 * (hex & 0xff);
+    for (const m of MOODS) expect(lum(m.wraithRim)).toBeGreaterThan(lum(m.fog.color));
+  });
+
+  it('is interpolated by lerpMood so it crossfades with the rest of the mood', () => {
+    const a = MOODS[0], b = MOODS[2];
+    expect(lerpMood(a, b, 0).wraithRim).toBe(a.wraithRim);
+    expect(lerpMood(a, b, 1).wraithRim).toBe(b.wraithRim);
+    expect(lerpMood(a, b, 0.5).wraithRim).toBe(lerpColor(a.wraithRim, b.wraithRim, 0.5));
+  });
+});
