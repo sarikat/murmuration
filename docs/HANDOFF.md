@@ -4,22 +4,25 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-08-16_
+_Last updated: 2026-08-18_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**The infinite procedural world is MERGED to `main`** (PR #3, `0fd167c`; user
-playtested: "this looks awesome. I love it."). The fixed box is gone: endless
-deterministic forest terrain, region-seeded multiple flocks, soft no-crash
-ground, floating origin. 83 tests green, typecheck clean.
+**The wraith pass is DESIGNED, not built.** ADR 0015 + spec
+(`docs/superpowers/specs/2026-08-18-murmuration-wraith-pass-design.md`) are
+committed on branch `wraith-pass`. Next step is the implementation plan
+(writing-plans), then build.
 
 1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
-   `docs/ARCHITECTURE.md` → ADRs 0012 (infinite world), 0013 (multi-flock),
-   0014 (floating origin).
-2. Pick the next milestone — candidates in Roadmap below (M3 peer behaviour is
-   designed and ready; or world/vibe tuning with the knobs below; or audio).
-3. Keep `src/sim/` pure (ADR 0001). World-gen sampling used by the sim lives in
-   pure sim modules (`noise/terrain/worldGen/flockManager`).
+   `docs/ARCHITECTURE.md` → ADR 0015 → the wraith spec.
+2. The pass is **render-only**; `src/sim/` is untouched, so ADR 0001 holds by
+   construction.
+
+**⚠️ The procedural shadowy eagle was uncommitted working-tree state on `main`
+until 2026-08-18.** Committed version was a gold `ConeGeometry`. It is now
+committed on `wraith-pass` as its own commit — the wraith pass builds directly
+on its wing/tail local coordinates. If that commit is ever lost, the fray-weight
+table in the spec has nothing to map onto.
 
 Dev-server note: the sarikatt project often occupies ports 5173/5174 on this
 machine — run murmuration on its own port, e.g.
@@ -74,6 +77,8 @@ machine — run murmuration on its own port, e.g.
 
 ## Roadmap
 
+- **Wraith pass** (ADR 0015 + spec): dissolving player bird — solid core,
+  fraying extremities, effort solidifies, per-mood rim. Designed, not built.
 - **Milestone 3 — Peer behaviour** (ADR 0009 + spec): influence without
   convergence. Designed, not built.
 - Ambient audio · Night/Storms moods · bird visuals · scoring — see Deferred
@@ -87,7 +92,8 @@ machine — run murmuration on its own port, e.g.
 - Whether distant flocks should be teased (e.g. faint far-off murmuration
   shimmer beyond activation range) to aid discovery.
 - Peer leadership mechanism (M3, ADR 0009).
-- Player-bird mesh/appearance distinctness.
+- Player-bird mesh/appearance distinctness — addressed by the wraith pass
+  (ADR 0015), designed but not yet built.
 
 ## Custom tooling — just-in-time (decided 2026-07-26)
 
@@ -219,3 +225,19 @@ tools when the code that needs them exists:
   it." Committed on `infinite-procedural-world`, PR #3, merged → main
   (`0fd167c`), pushed. (Flight-feel pass had been merged previously as
   `05ea69c`.) Updated HANDOFF to the merged state.
+- 2026-08-18 — Brainstormed and designed the **wraith pass** (ADR 0015 + spec).
+  Rejected authoring the bird in Blender: at the 42u chase distance through
+  1300–1600u fog the camera reads a silhouette, and baked skeletal clips would
+  fight the existing sim-driven flap coupling (`FLAP_DETECT` off the speed jump).
+  Chose: dissolving extremities over a solid core (build-time `aFray` vertex
+  attribute, `discard` + hot emissive edge — not alpha, to avoid wing/tail sort
+  flicker); effort solidifies (smoke on the glide, material under exertion, with
+  a single flap deliberately NOT enough to saturate or ordinary cruising would
+  hide the effect); per-mood `wraithRim` following the `flockTint` precedent.
+  Cut wingtip trails (compete with the dissolve; would have to join the
+  floating-origin rebase per ADR 0014). Spec self-review caught that `throttle`
+  is a `ControlInput` invisible to the render layer — effort is now derived from
+  the positive speed delta the renderer already tracks. **Also discovered the
+  procedural shadowy eagle was uncommitted on `main`** (committed version was a
+  gold cone) and committed it. Baseline at design time: 83 tests green,
+  typecheck clean.
