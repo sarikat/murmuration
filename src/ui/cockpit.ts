@@ -11,6 +11,7 @@ export class Cockpit {
   private readonly role = document.getElementById('role')!;
   private readonly speed = document.getElementById('speed')!;
   private readonly moodEl = document.getElementById('mood');
+  private readonly solidityEl = document.getElementById('solidity');
   private readonly count = document.getElementById('count')!;
   private readonly flocks = document.getElementById('flocks');
 
@@ -44,6 +45,12 @@ export class Cockpit {
     // Role + speed are only meaningful in fly mode; show a dash in god mode.
     this.role.textContent = mode === 'fly' ? role : '—';
     this.speed.textContent = mode === 'fly' ? speed.toFixed(0) : '—';
+  }
+
+  /** Wraith solidity 0..1 — 0 is smoke, 1 is material. Shown so a playtest can
+   *  tell "the dissolve is too subtle" apart from "solidity never reached 0". */
+  showSolidity(mode: 'god' | 'fly', solidity: number): void {
+    if (this.solidityEl) this.solidityEl.textContent = mode === 'fly' ? solidity.toFixed(2) : '—';
   }
 
   showMood(name: string): void {

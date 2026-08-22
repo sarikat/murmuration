@@ -35,6 +35,12 @@ export class PlayerBirdRenderer {
   private flapT = FLAP_BURST; // start settled in a glide
   private readonly uniforms: WraithUniforms[] = [];
   private wraith = initialWraithState();
+
+  /** What the material is currently reading — 0 smoke, 1 material. Exposed for
+   *  the HUD readout only; nothing steers off it. */
+  get solidity(): number {
+    return Number.isFinite(this.forcedSolidity) ? this.forcedSolidity : this.wraith.solidity;
+  }
   private elapsed = 0; // wall-clock seconds, drives the dissolve drift
   /** `?solidity=0.0..1.0` pins solidity for headless capture (see the
    *  playtest-capture skill). NaN when absent, meaning "simulate normally". */

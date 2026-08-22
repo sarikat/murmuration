@@ -211,6 +211,7 @@ function frame(now: number) {
     cockpit.showMetrics(nearest ? polarization(nearest) : 0, nndCache, fps, manager.totalBirds(), manager.active.size);
   }
   cockpit.showFlight(modeManager.mode, flightController.role, playerBird.speed);
+  cockpit.showSolidity(modeManager.mode, playerBirdRenderer.solidity);
   cockpit.showMood(env.environment.moodName);
   requestAnimationFrame(frame);
 }

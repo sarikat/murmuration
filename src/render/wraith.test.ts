@@ -116,12 +116,25 @@ describe('wraithVisuals', () => {
     expect(wraithVisuals(1).dissolve).toBe(0);
   });
 
-  it('never dissolves past the inner wing (aFray 0.35)', () => {
-    // The shader front is `aFray - (1 - dissolve)`; erosion begins where
-    // aFray > 1 - dissolve. Capping dissolve at 0.65 keeps the front outboard
-    // of the wrist, so a body, inner wings, tail root and eyes always remain.
-    expect(MAX_DISSOLVE).toBeLessThanOrEqual(0.65);
-    expect(1 - wraithVisuals(0).dissolve).toBeGreaterThanOrEqual(0.35);
+  it('never dissolves the body core, however ghosted', () => {
+    // The legibility floor is STRUCTURAL, not a cap on dissolve: frayWeight is
+    // identically 0 over the body, and the shader front is
+    // `aFray - (1 - dissolve)`, so body, head, beak and eyes cannot erode even
+    // at full dissolve. This is what keeps the bird a bird.
+    expect(frayWeight('body', 0, 0)).toBe(0);
+    expect(frayWeight('body', 99, -99)).toBe(0);
+    const front = 1 - wraithVisuals(0).dissolve;
+    expect(frayWeight('body', 99, -99)).toBeLessThan(front);
+    // ...and the shoulder end of each wing stays welded to it.
+    expect(frayWeight('innerWing', 0, 0)).toBeLessThan(front);
+  });
+
+  it('carries the erosion front INBOARD of the wrist', () => {
+    // Regression on the first playtest: a 0.65 cap parked the front exactly at
+    // the wrist (aFray 0.35), so the inner wings, body and tail root were
+    // arithmetically incapable of fraying. At the chase camera that left ~75%
+    // of the silhouette hard-edged and the bird read as an ordinary bird.
+    expect(1 - wraithVisuals(0).dissolve).toBeLessThan(0.35);
   });
 
   it('runs rim intensity OPPOSITE to solidity', () => {

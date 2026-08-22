@@ -4,13 +4,16 @@ import { frayWeight, type FrayPart } from './wraith';
 
 /** Width of the glowing band before the discard threshold. Wider reads softer
  *  and blooms more; narrower reads like a sharper tear. */
-const EDGE_WIDTH = 0.12;
-/** Object-space frequency of the dissolve noise — how coarse the tatters are. */
-const NOISE_SCALE = 3.5;
+const EDGE_WIDTH = 0.22;
+/** Object-space frequency of the dissolve noise — how coarse the tatters are.
+ *  At 3.5 a wing panel got ~6 noise cells, i.e. 2-3px tatters at the chase
+ *  camera's framing: sub-perceptual. Lower means fewer, bigger, readable ones. */
+const NOISE_SCALE = 2.0;
 /** How fast the dissolve edge crawls (Hz-ish; deliberately slow and uneasy). */
 const NOISE_DRIFT = 0.08;
-/** Fresnel falloff exponent for the rim. Higher = tighter to the silhouette. */
-const RIM_POWER = 3.0;
+/** Fresnel falloff exponent for the rim. Higher = tighter to the silhouette;
+ *  at 3.0 the rim was a hairline on a ~65px bird and carried no mood colour. */
+const RIM_POWER = 1.7;
 
 export interface WraithUniforms {
   uDissolve: { value: number };

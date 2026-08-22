@@ -11,17 +11,25 @@ const clamp01 = (t: number): number => (t < 0 ? 0 : t > 1 ? 1 : t);
 export const EFFORT_GAIN = 0.007;
 
 /** Seconds for the effort charge to halve. MUST stay above playerBirdRenderer's
- *  FLAP_BURST (0.9s), or solidity flickers inside a single wingbeat. */
-export const CHARGE_HALF_LIFE = 1.75;
+ *  FLAP_BURST (0.9s), or solidity flickers inside a single wingbeat. At 1.75s
+ *  ordinary cruising never got back to ghost between wingbeats, so the pass was
+ *  never actually seen; 1.1s leaves the flap intact but bleeds off in ~3s. */
+export const CHARGE_HALF_LIFE = 1.1;
 
 /** Attack time constant: solidity reaches ~95% of charge in ~3 * ATTACK_TAU,
  *  i.e. ~0.15s. Small enough to feel immediate, large enough not to pop. */
 export const ATTACK_TAU = 0.05;
 
 /** Ceiling on dissolve. The shader's erosion front is `aFray - (1 - dissolve)`,
- *  so 0.65 keeps the front outboard of the wrist (aFray 0.35): a body, two
- *  inner wings, a tail root and the eyes always survive. The legibility floor. */
-export const MAX_DISSOLVE = 0.65;
+ *  so this is where the front stops.
+ *
+ *  0.65 parked the front at exactly aFray 0.35 — the wrist — which made the
+ *  inequality tight: the inner wings, body and tail root could not erode AT
+ *  ALL, and those are most of the silhouette. At the chase camera the bird just
+ *  read as a bird. 0.92 carries the front inboard of the wrist so a whole wing
+ *  comes apart, while the legibility floor holds structurally instead: the body,
+ *  head, beak and eyes have frayWeight 0 and can never erode at any dissolve. */
+export const MAX_DISSOLVE = 0.92;
 
 /** Rim intensity when fully material / fully ghosted. RIM_MIN is a floor, not
  *  zero, so a dark bird stays legible against dusk's dark fog. */
