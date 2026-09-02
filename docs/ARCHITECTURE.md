@@ -45,7 +45,9 @@ src/
                        terrain floor; applyOffset for rebase)
            flockManager.ts (activate ≤3 flocks within 2000u, drop at 2600u,
                             rescan every 30 steps; nearestTo/totalBirds/applyOffset)
-           playerBird.ts (flight dynamics + soft ground pull-up @35u, hard floor
+           playerBird.ts (coordinated-turn flight dynamics — bank is a spring,
+                          drives yaw; pitch has inertia + is bank-attenuated;
+                          ADR 0016 — + soft ground pull-up @35u, hard floor
                           terrain+6, soft ceiling 350/hard 450; optional HeightSampler)
            (+ *.test.ts)                                   ← pure, 3D, deterministic
   render/  sceneEnv.ts (renderer/camera + bloom & radial-blur composer)

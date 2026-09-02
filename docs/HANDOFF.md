@@ -4,9 +4,18 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-08-18_
+_Last updated: 2026-09-01_
 
 ## ⏭️ NEXT SESSION — START HERE
+
+**Uncommitted on top of `wraith-pass`: the coordinated-turn flight model**
+(ADR 0016). `src/sim/playerBird.ts` — bank is now a spring that drives the
+turn (not a cosmetic auto-bank), pitch has inertia and is bank-attenuated,
+pulling up while banked loads the turn tighter. `playerBirdRenderer.ts` adds
+matching body language (tail twist, differential wing sweep into the bank).
+116 tests green (18 in `playerBird.test.ts`, up from 12), typecheck clean.
+**Not yet committed — awaiting user flight-feel playtest.** Fly with `?fly=1`
+and try holding a bank through a release, and pulling up mid-turn.
 
 **The wraith pass is BUILT on branch `wraith-pass`, not merged.** The remaining
 gate is your interactive feel playtest: the attack/decay curve, and whether the
@@ -278,3 +287,34 @@ tools when the code that needs them exists:
   rose-rimmed tatters; bloom A/B showed 0 clipped pixels in the bird window at
   both ends of the range, so the beauty pass's tuning is not re-broken. 109 tests
   green, typecheck clean, `src/sim/` untouched. **Awaiting user feel playtest.**
+- 2026-09-01 — User asked for the player bird's body to respond more
+  realistically to turning/directional input. Diagnosed why it didn't: yaw was
+  a direct kinematic rate (turning stopped dead on input release, no momentum)
+  and `roll` was purely cosmetic — an auto-bank that never fed back into the
+  path, backwards from real flight where banking *is* what turns you. Built and
+  recorded **ADR 0016 (coordinated-turn flight model)** on top of `wraith-pass`
+  (uncommitted): roll is now a critically-damped spring (real angular
+  momentum); yaw is now driven mainly by `sin(roll) * turnRateAtFullBank`
+  (a coordinated turn) plus a small direct rudder authority, so a turn
+  continues past stick release for as long as the bank holds; pulling pitch-up
+  while banked adds extra yaw ("loading" the turn); pitch itself gained inertia
+  and is attenuated by `cos(roll)`. Renderer layers on matching body language
+  (tail twist into the bank, differential inner/outer wing sweep). Added 6 new
+  tests exercising the causality directly (momentum, turn-persists-after-
+  release, tighter-bank-turns-faster, pull-tightens-turn, bank-attenuates-
+  climb, pitch-rate-inertia) — all 12 prior tests still passed unchanged, no
+  regressions. 116 tests green, typecheck clean, `src/sim/` purity intact.
+  **Not committed — awaiting user flight-feel playtest**, and still sitting on
+  top of the also-uncommitted wraith pass above.
+- 2026-09-01 — User playtest caught a real bug in the coordinated-turn math:
+  banking right correctly showed right-wing-down (the render-side sign was
+  always correct), but `bankTurnRate`/`pullTurnRate` had the wrong sign
+  relative to it, so the aircraft actually curved *left* on a right-bank —
+  wings and path disagreed. Root cause: `bankTurnRate = sin(roll) *
+  turnRateAtFullBank` needed a leading minus to match the pre-existing `roll`
+  sign convention (`targetRoll = -c.yaw * maxBank`); the new tests only
+  asserted turn *magnitude*, never direction against input sign, so it slipped
+  past 116 green tests. Fixed both `bankTurnRate` and `pullTurnRate`; added a
+  regression test asserting `pos.x` direction and `roll` sign agree for both
+  `yaw: 1` and `yaw: -1`. 117 tests green, typecheck clean. Still uncommitted —
+  awaiting user re-playtest.

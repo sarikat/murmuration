@@ -14,6 +14,8 @@ const FLAP_AMPLITUDE = 0.95;  // shoulder swing (rad)
 const WRIST_LAG = 0.09;       // seconds the outer wing trails the shoulder
 const GLIDE_DIHEDRAL = 0.16;  // wings held slightly raised while gliding
 const FLAP_DETECT = 20;       // speed jump (u/s) that means "the bird flapped"
+const BANK_SWEEP = 0.3;       // rad of differential wing sweep at full bank (turn body-language)
+const TAIL_TWIST = 0.5;       // how far the tail twists into the bank, relative to bird.roll
 
 /**
  * The player's shadowy eagle: a stylized dark silhouette built procedurally
@@ -27,6 +29,7 @@ export class PlayerBirdRenderer {
   private readonly rightWrist: THREE.Group;
   private readonly leftShoulder: THREE.Group;
   private readonly leftWrist: THREE.Group;
+  private readonly tail: THREE.Mesh;
   private readonly dir = new THREE.Vector3();
   private readonly quat = new THREE.Quaternion();
   private readonly roll = new THREE.Quaternion();
@@ -99,6 +102,7 @@ export class PlayerBirdRenderer {
     const tail = new THREE.Mesh(tailGeom, wingMat);
     tail.position.set(0, 0, -1.7);
     tail.rotation.x = -0.06; // slight downward set
+    this.tail = tail;
 
     this.root.add(body, head, beak, eyeL, eyeR, tail);
 
@@ -189,6 +193,20 @@ export class PlayerBirdRenderer {
     this.rightWrist.rotation.z = wristAngle;
     this.leftShoulder.rotation.z = shoulderAngle; // mirrored by the parent group
     this.leftWrist.rotation.z = wristAngle;
+
+    // Turning body language: the sim's `roll` now physically drives the turn
+    // (ADR 0016), so use it to lean the body into the turn visually too — the
+    // inner (lower) wing sweeps back and tucks, the outer (upper) wing extends
+    // forward for reach, and the tail twists into the bank. `rotation.y` here
+    // is a *local* sweep (positive = back) for each shoulder's own mirrored
+    // frame — same convention as the flap's `rotation.z` above, so left and
+    // right take literal opposite-signed values, not mirrored ones.
+    const bankNorm = THREE.MathUtils.clamp(bird.roll / bird.cfg.maxBank, -1, 1);
+    // bird.roll < 0 means a right bank (sim's targetRoll = -yaw * maxBank), so
+    // bankNorm < 0 -> right wing (inner) sweeps back, left wing (outer) extends.
+    this.rightShoulder.rotation.y = -bankNorm * BANK_SWEEP;
+    this.leftShoulder.rotation.y = bankNorm * BANK_SWEEP;
+    this.tail.rotation.z = bird.roll * TAIL_TWIST;
   }
 }
 
