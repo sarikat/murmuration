@@ -4,67 +4,48 @@
 > Overwrite the top sections each time; keep the log at the bottom append-only.
 > Update this whenever you finish meaningful work or make a decision.
 
-_Last updated: 2026-09-01_
+_Last updated: 2026-11-07_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**Uncommitted on top of `wraith-pass`: the coordinated-turn flight model**
-(ADR 0016). `src/sim/playerBird.ts` — bank is now a spring that drives the
-turn (not a cosmetic auto-bank), pitch has inertia and is bank-attenuated,
-pulling up while banked loads the turn tighter. `playerBirdRenderer.ts` adds
-matching body language (tail twist, differential wing sweep into the bank).
-116 tests green (18 in `playerBird.test.ts`, up from 12), typecheck clean.
-**Not yet committed — awaiting user flight-feel playtest.** Fly with `?fly=1`
-and try holding a bank through a release, and pulling up mid-turn.
+**Branch `polish-pass` (on top of `wraith-pass`, neither merged to `main`).**
+`wraith-pass` now includes the coordinated-turn commit (`4c3461c`, ADR 0016)
+— it is committed, not "uncommitted" as earlier notes said. `polish-pass`
+adds, one commit each: CI + golden fingerprints · allocation-free sim step
+(1.87 → ~1.0 ms/step @600 birds, bit-identical) · render interpolation
+(ADR 0017) · `?seed=` · metrics-loop + **Milestone 3 peer leadership**
+(ADR 0018) · flapping chevron flock birds · distant-flock horizon shimmer ·
+procedural audio · Night mood · opt-in topological neighbours (ADR 0019,
+experimental) · Web Worker deferred (ADR 0020). 160 tests green, typecheck
+clean, `npm run build` clean.
 
-**The wraith pass is BUILT on branch `wraith-pass`, not merged.** The remaining
-gate is your interactive feel playtest: the attack/decay curve, and whether the
-ghost↔material transition reads while actually flying. 109 tests green,
-typecheck clean, `src/sim/` untouched.
+**Everything needs ONE interactive playtest before merge** (headless capture
+can't judge motion, sound or feel):
+1. `cd ~/Code/murmuration && npm run dev -- --port 5180 --strictPort`
+2. Smoothness — orbit/fly; should no longer judder (esp. on 120 Hz).
+3. Peer — `F`, `P` (peer), fly into a flock and turn: it should come with
+   you, keep its spacing, and not ball up on you. Too loose? Try
+   `FLY_WEIGHT.peer` 4 in `main.ts` (and `peerScenario` default) — 5+ risks
+   collapse; check with `npm run metrics-loop`.
+4. Flock birds — do the wingbeats read? Knobs: `render/birdTraits.ts`
+   (`FLAP_HZ_*`, `SCALE_*`), `FLAP_AMPLITUDE` in `flocksRenderer.ts`.
+5. Shimmer — far flocks should be faint morphing smudges, fading as you
+   approach. Knobs: `render/shimmer.ts` (`SHIMMER_*`).
+6. Sound — first click/key starts it; `N` mutes. Wind with speed; whoosh near
+   flocks. Levels in `audio/mix.ts`. **Never heard by Claude — unverified.**
+7. Night — `M` to cycle. Birds are black on dark blue; contrast is a taste
+   call (`night` in `moods.ts`, `NightDome` zenith in `stars.ts`).
+8. Wraith + coordinated-turn feel (still pending from before).
 
-1. `cd /Users/sarika/Code/personal/murmuration` and read: this file →
-   `docs/ARCHITECTURE.md` → ADR 0015 → the wraith spec.
-2. Playtest: `npm run dev -- --port 5180 --strictPort`, press `F`, then glide
-   (should come apart) and flap hard (should materialize). Cycle moods with `M`.
-3. If the feel is right, merge. If not, the tuning knobs are below.
+Then merge `wraith-pass` → `main`, then `polish-pass`; push (`gh auth switch
+--user sarikat` first). CI runs on push to `main` and on PRs.
 
-**Headless capture is a weak instrument for this pass** — the render loop
-advances a nondeterministic number of frames under Chrome's virtual time, so two
-captures are never the same world state and cannot be A/B'd. The bird is also
-only ~15px at the 42u chase distance. Verification was done by temporarily
-scaling the bird 10× (reverted). Query params exist to help: `?fly=1` (the bird
-is hidden in God mode), `?solidity=0..1`, `?mood=N`, and `capture.sh` takes an
-EXTRA_QUERY 4th arg.
+**Not started / needs a decision from Sarika:** the game objective (Phase 4 —
+e.g. herd a flock to a roost at dusk; as hawk, split one bird off), Storms,
+and public hosting (repo is private; Netlify/Cloudflare Pages would also allow
+the COOP/COEP headers ADR 0020 mentions).
 
-**Wraith tuning knobs:**
-- *Feel* — `render/wraith.ts`: `EFFORT_GAIN` 0.007 (one flap charges ~0.35 —
-  deliberately partial), `CHARGE_HALF_LIFE` 1.75s (MUST stay above
-  playerBirdRenderer's `FLAP_BURST` 0.9s or solidity flickers inside a single
-  wingbeat), `ATTACK_TAU` 0.05s, `MAX_DISSOLVE` 0.65 (the legibility floor —
-  keeps the erosion front outboard of the wrist), `RIM_MIN`/`RIM_MAX` 0.35/1.0.
-- *Look* — `render/wraithMaterial.ts`: `EDGE_WIDTH` 0.12, `NOISE_SCALE` 3.5
-  (tatter coarseness), `NOISE_DRIFT` 0.08, `RIM_POWER` 3.0.
-- *Colour* — per-mood `wraithRim` in `render/environment/moods.ts`
-  (dawn 0xffb7c8 · golden 0xffc070 · dusk 0xff8a5a). Each is asserted to
-  out-luminate its own mood's fog.
-
-Dev-server note: the sarikatt project often occupies ports 5173/5174 on this
-machine — run murmuration on its own port, e.g.
-`npm run dev -- --port 5180 --strictPort`.
-
-**Tuning knobs for the world** (playtest-driven):
-- *Terrain shape* — `sim/terrain.ts` `defaultTerrainConfig` (baseY −140,
-  amplitude 90, scale 600, octaves 4).
-- *Forest* — `sim/worldGen.ts` (trees/chunk 20–50, sizes 18–35 × r5–9);
-  chunk draw distance in `render/terrain/chunkManager.ts` (keep 1800/drop 2100,
-  2 builds/frame, 32 segments).
-- *Flock scatter* — `sim/worldGen.ts` `FLOCK_PROBABILITY` 0.45, count 300–600,
-  home +120–180 over terrain max; activation radii in `sim/flockManager.ts`
-  (2000/2600, cap 3).
-- *Ground/ceiling feel* — `sim/playerBird.ts` (GROUND_MARGIN 35,
-  GROUND_PITCH_RATE 2.6, GROUND_LIFT 45, CEILING 350/450).
-- *Haze* — `render/environment/moods.ts` per-mood fog near/far (must stay
-  < 1800 chunk radius) + `terrain`/`trees` colours.
+The old "wraith pass" notes and tuning knobs below are still accurate.
 
 ## Where things stand
 
@@ -318,3 +299,24 @@ tools when the code that needs them exists:
   regression test asserting `pos.x` direction and `roll` sign agree for both
   `yaw: 1` and `yaw: -1`. 117 tests green, typecheck clean. Still uncommitted —
   awaiting user re-playtest.
+- 2026-11-07 — **Polish pass** on new branch `polish-pass` (off
+  `wraith-pass`). Added CI (typecheck/test/build) and golden sim fingerprints
+  (FNV over raw float bits) so refactors that change sim arithmetic are caught.
+  Perf: allocation-free `steer()` + `SpatialHash.gather()` + integer cell keys
+  + pooled buckets — 1.87 → ~1.0 ms/step @600 birds, goldens unchanged. Render
+  interpolation (ADR 0017; chase camera moved to the per-frame path, speed
+  deliberately unblended). `?seed=`. Built `metrics-loop` + pure
+  `peerScenario` and used them for **Milestone 3** (ADR 0018). Lessons: the
+  M2 "ball" was already gone (crowd ratio ~0.2); the real defect was the flat
+  influence shedding ~75–80% of the flock in turns; polarization on a straight
+  pass is NOT a rigidity signal (~0.998 for any follower) — an early score
+  penalized it and picked the wrong winner; averages hid one-in-four collapses,
+  so the sweep ranks by worst run. Chevron flock birds with shader wingbeats
+  (traits keyed by flock seed+index). Distant-flock shimmer (caught in capture:
+  shimmer at spec home double-imaged a visible flock → tracks live centroid,
+  fades by camera distance). Procedural audio (unheard). Night mood (caught by
+  test: moon opposite the sun made the light whip mid-crossfade → moon 40°
+  round). `?mood=N` now instant (old captures were mid-fade). Topological
+  neighbours opt-in only — they don't self-organize with current weights
+  (ADR 0019). Worker deferred with a measured trigger (ADR 0020). 160 tests.
+  **Awaiting user playtest; nothing merged or pushed.**
