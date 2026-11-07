@@ -58,6 +58,7 @@ export class Flock {
   readonly velX: Float32Array; readonly velY: Float32Array; readonly velZ: Float32Array;
   private readonly accX: Float32Array; private readonly accY: Float32Array; private readonly accZ: Float32Array;
   private readonly hash: SpatialHash;
+  private readonly neighbors: Int32Array; // reusable neighbor-index buffer for gather()
 
   constructor(cfg: BoidsConfig, spawn: FlockSpawn) {
     this.cfg = cfg;
@@ -70,6 +71,7 @@ export class Flock {
     this.velX = new Float32Array(n); this.velY = new Float32Array(n); this.velZ = new Float32Array(n);
     this.accX = new Float32Array(n); this.accY = new Float32Array(n); this.accZ = new Float32Array(n);
     this.hash = new SpatialHash(cfg.perceptionRadius);
+    this.neighbors = new Int32Array(n);
 
     const rand = mulberry32(spawn.seed);
     const yMin = spawn.floorY + cfg.boundaryMargin; // never seed birds inside the floor ramp
@@ -104,42 +106,51 @@ export class Flock {
   step(dt: number, influence?: Influence): void {
     const c = this.cfg;
     const sepSq = c.separationRadius * c.separationRadius;
-    this.hash.rebuild(this.posX, this.posY, this.posZ, this.n);
+    const px = this.posX, py = this.posY, pz = this.posZ;
+    const pvx = this.velX, pvy = this.velY, pvz = this.velZ;
+    const nb = this.neighbors;
+    const S = STEER; // shared scratch for steer() results — no per-call allocation
+    this.hash.rebuild(px, py, pz, this.n);
 
     for (let i = 0; i < this.n; i++) {
       let sepX = 0, sepY = 0, sepZ = 0, sepN = 0;
       let aliX = 0, aliY = 0, aliZ = 0, aliN = 0;
       let cohX = 0, cohY = 0, cohZ = 0, cohN = 0;
-      const xi = this.posX[i], yi = this.posY[i], zi = this.posZ[i];
+      const xi = px[i], yi = py[i], zi = pz[i];
 
-      this.hash.forEachNeighbor(i, c.perceptionRadius, (j, d2, dx, dy, dz) => {
-        // The spatial hash already filters to within perceptionRadius; only
-        // guard against a coincident bird (d2 === 0) to avoid divide-by-zero.
-        if (d2 === 0) return;
+      // The spatial hash already filters to within perceptionRadius (in a
+      // deterministic visit order — float sums depend on it).
+      const m = this.hash.gather(i, c.perceptionRadius, nb);
+      for (let k = 0; k < m; k++) {
+        const j = nb[k];
+        const dx = px[j] - xi, dy = py[j] - yi, dz = pz[j] - zi;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        // Guard against a coincident bird (d2 === 0) to avoid divide-by-zero.
+        if (d2 === 0) continue;
         // Alignment accumulates raw velocities (mean velocity), not mean unit
         // heading — deliberate: faster neighbors pull harder. Don't "fix" this.
-        aliX += this.velX[j]; aliY += this.velY[j]; aliZ += this.velZ[j]; aliN++;
-        cohX += this.posX[j]; cohY += this.posY[j]; cohZ += this.posZ[j]; cohN++;
+        aliX += pvx[j]; aliY += pvy[j]; aliZ += pvz[j]; aliN++;
+        cohX += px[j]; cohY += py[j]; cohZ += pz[j]; cohN++;
         if (d2 < sepSq) {
           const inv = 1 / Math.sqrt(d2);
           sepX -= dx * inv * inv; sepY -= dy * inv * inv; sepZ -= dz * inv * inv; sepN++;
         }
-      });
+      }
 
       let ax = 0, ay = 0, az = 0;
       const vx = this.velX[i], vy = this.velY[i], vz = this.velZ[i];
 
       if (aliN > 0) {
-        const s = steer(aliX / aliN, aliY / aliN, aliZ / aliN, vx, vy, vz, c.maxSpeed, c.maxForce);
-        ax += s.x * c.alignmentWeight; ay += s.y * c.alignmentWeight; az += s.z * c.alignmentWeight;
+        steer(aliX / aliN, aliY / aliN, aliZ / aliN, vx, vy, vz, c.maxSpeed, c.maxForce);
+        ax += S.x * c.alignmentWeight; ay += S.y * c.alignmentWeight; az += S.z * c.alignmentWeight;
       }
       if (cohN > 0) {
-        const s = steer(cohX / cohN - xi, cohY / cohN - yi, cohZ / cohN - zi, vx, vy, vz, c.maxSpeed, c.maxForce);
-        ax += s.x * c.cohesionWeight; ay += s.y * c.cohesionWeight; az += s.z * c.cohesionWeight;
+        steer(cohX / cohN - xi, cohY / cohN - yi, cohZ / cohN - zi, vx, vy, vz, c.maxSpeed, c.maxForce);
+        ax += S.x * c.cohesionWeight; ay += S.y * c.cohesionWeight; az += S.z * c.cohesionWeight;
       }
       if (sepN > 0) {
-        const s = steer(sepX, sepY, sepZ, vx, vy, vz, c.maxSpeed, c.maxForce);
-        ax += s.x * c.separationWeight; ay += s.y * c.separationWeight; az += s.z * c.separationWeight;
+        steer(sepX, sepY, sepZ, vx, vy, vz, c.maxSpeed, c.maxForce);
+        ax += S.x * c.separationWeight; ay += S.y * c.separationWeight; az += S.z * c.separationWeight;
       }
 
       // influence (predator flees; peer leads) — replaces the M1 predator block
@@ -149,17 +160,18 @@ export class Flock {
         const r2 = influence.radius * influence.radius;
         if (d2 < r2 && d2 > 0) {
           if (influence.role === 'predator') {
-            const s = steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce); // away from influence
-            ax += s.x * influence.weight; ay += s.y * influence.weight; az += s.z * influence.weight;
+            steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce); // away from influence
+            ax += S.x * influence.weight; ay += S.y * influence.weight; az += S.z * influence.weight;
           } else { // 'peer' — you lead: the flock mainly ALIGNS to your heading
             // (that is the influence), with only a light pull toward your position
             // so it follows without collapsing into a ball on you. Richer,
             // spacing-preserving peer dynamics are Milestone 3 (ADR 0009).
-            const sa = steer(influence.vel.x, influence.vel.y, influence.vel.z, vx, vy, vz, c.maxSpeed, c.maxForce);
-            const sc = steer(-dx, -dy, -dz, vx, vy, vz, c.maxSpeed, c.maxForce); // toward influence.pos
-            ax += (sa.x + sc.x * PEER_COHESION) * influence.weight;
-            ay += (sa.y + sc.y * PEER_COHESION) * influence.weight;
-            az += (sa.z + sc.z * PEER_COHESION) * influence.weight;
+            steer(influence.vel.x, influence.vel.y, influence.vel.z, vx, vy, vz, c.maxSpeed, c.maxForce);
+            const sax = S.x, say = S.y, saz = S.z;
+            steer(-dx, -dy, -dz, vx, vy, vz, c.maxSpeed, c.maxForce); // toward influence.pos
+            ax += (sax + S.x * PEER_COHESION) * influence.weight;
+            ay += (say + S.y * PEER_COHESION) * influence.weight;
+            az += (saz + S.z * PEER_COHESION) * influence.weight;
           }
         }
       }
@@ -190,19 +202,23 @@ export class Flock {
 
 interface V3 { x: number; y: number; z: number }
 
+// steer() writes its result here instead of returning a fresh object: it runs
+// several times per bird per step, and the garbage was a GC-pause source.
+const STEER: V3 = { x: 0, y: 0, z: 0 };
+
 function steer(
   tx: number, ty: number, tz: number,
   vx: number, vy: number, vz: number,
   maxSpeed: number, maxForce: number,
-): V3 {
+): void {
   const mag = Math.sqrt(tx * tx + ty * ty + tz * tz);
-  if (mag === 0) return { x: 0, y: 0, z: 0 };
+  if (mag === 0) { STEER.x = 0; STEER.y = 0; STEER.z = 0; return; }
   let sx = (tx / mag) * maxSpeed - vx;
   let sy = (ty / mag) * maxSpeed - vy;
   let sz = (tz / mag) * maxSpeed - vz;
   const sm = Math.sqrt(sx * sx + sy * sy + sz * sz);
   if (sm > maxForce) { const k = maxForce / sm; sx *= k; sy *= k; sz *= k; }
-  return { x: sx, y: sy, z: sz };
+  STEER.x = sx; STEER.y = sy; STEER.z = sz;
 }
 
 // Returns an inward force component when `p` (already center-relative) is
