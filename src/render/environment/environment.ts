@@ -1,6 +1,7 @@
 // src/render/environment/environment.ts
 import * as THREE from 'three';
-import { MOODS, lerpMood, crossfadeT, nextMoodIndex, type Mood } from './moods';
+import { MOODS, lerpMood, lerpColor, crossfadeT, nextMoodIndex, keyLightDirection, type Mood } from './moods';
+import { Starfield, NightDome } from './stars';
 import { SkyDome } from './sky';
 import { CloudField } from './clouds';
 
@@ -16,6 +17,11 @@ export class Environment {
   private readonly clouds: CloudField;
   private readonly ambient: THREE.AmbientLight;
   private readonly key: THREE.DirectionalLight;
+  private readonly stars: Starfield;
+  private readonly nightDome: NightDome;
+  private time = 0;
+  /** Renderer pixel ratio, for point sizes (set by sceneEnv). */
+  pixelRatio = 1;
 
   private index: number;
   private from: Mood;
@@ -31,6 +37,8 @@ export class Environment {
     this.sky = new SkyDome();
     scene.add(this.sky.mesh);
     this.clouds = new CloudField(scene, halfX, halfY, halfZ);
+    this.nightDome = new NightDome(scene);
+    this.stars = new Starfield(scene);
 
     scene.fog = new THREE.Fog(this.current.fog.color, this.current.fog.near, this.current.fog.far);
     this.ambient = new THREE.AmbientLight(this.current.ambient.color, this.current.ambient.intensity);
@@ -52,6 +60,14 @@ export class Environment {
     this.fading = true;
   }
 
+  /** Switch to mood `index` with no crossfade (capture/debug: `?mood=N`). */
+  jumpTo(index: number): void {
+    this.index = ((index % MOODS.length) + MOODS.length) % MOODS.length;
+    this.from = this.to = this.current = MOODS[this.index];
+    this.fading = false;
+    this.applyMood(this.current);
+  }
+
   /** `centerX/centerZ`: the follow point the cloud deck re-centers on. */
   update(dt: number, centerX = 0, centerZ = 0): void {
     if (this.fading) {
@@ -62,6 +78,9 @@ export class Environment {
       if (t >= 1) this.fading = false;
     }
     this.clouds.update(dt, centerX, centerZ);
+    this.time += dt;
+    this.nightDome.update(this.current.stars, this.current.fog.color, centerX, centerZ);
+    this.stars.update(this.current.stars, this.time, this.pixelRatio, centerX, centerZ);
   }
 
   /** Floating-origin rebase hook (clouds are the only positioned children). */
@@ -81,9 +100,13 @@ export class Environment {
     this.ambient.intensity = m.ambient.intensity;
     this.key.color.setHex(m.key.color);
     this.key.intensity = m.key.intensity;
-    // Push the directional light far out along the sun direction (direction is
-    // what matters for a DirectionalLight; 1000 keeps it well outside the volume).
-    this.key.position.copy(this.sky.sun).multiplyScalar(1000);
-    this.clouds.setTint(m.key.color);
+    // Push the directional light far out along the sun direction — or, once the
+    // sun has set, the moon's (direction is what matters for a DirectionalLight;
+    // 1000 keeps it well outside the volume).
+    const k = keyLightDirection(m.sky.elevation, m.sky.azimuth);
+    this.key.position.set(k.x, k.y, k.z).multiplyScalar(1000);
+    // By day clouds take the sun's colour; at night, moonlit-blue sprites glow
+    // unnaturally, so they sink toward the haze instead.
+    this.clouds.setTint(lerpColor(m.key.color, m.fog.color, m.stars * 0.75));
   }
 }

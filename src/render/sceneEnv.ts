@@ -35,6 +35,7 @@ export function createSceneEnv(canvas: HTMLCanvasElement): SceneEnv {
 
   // The environment owns sky, clouds, fog, and lights (mood-driven).
   const environment = new Environment(scene, CLOUD_HALF.x, CLOUD_HALF.y, CLOUD_HALF.z);
+  environment.pixelRatio = renderer.getPixelRatio();
 
   // Bloom composer for the soft sun/atmosphere glow.
   const composer = new EffectComposer(renderer);

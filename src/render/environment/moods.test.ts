@@ -1,12 +1,12 @@
 // src/render/environment/moods.test.ts
 import { describe, it, expect } from 'vitest';
 import {
-  MOODS, sunPosition, lerpColor, lerpMood, crossfadeT, nextMoodIndex, type Mood,
+  MOODS, sunPosition, keyLightDirection, MOON_HANDOVER_HI, MOON_HANDOVER_LO, lerpColor, lerpMood, crossfadeT, nextMoodIndex, type Mood,
 } from './moods';
 
 describe('MOODS presets', () => {
   it('has exactly dawn, golden, dusk in order', () => {
-    expect(MOODS.map((m) => m.name)).toEqual(['dawn', 'golden', 'dusk']);
+    expect(MOODS.map((m) => m.name)).toEqual(['dawn', 'golden', 'dusk', 'night']);
   });
   it('every mood is fully specified (no NaN, sane fog ordering)', () => {
     for (const m of MOODS) {
@@ -124,5 +124,30 @@ describe('wraithRim', () => {
     expect(lerpMood(a, b, 0).wraithRim).toBe(a.wraithRim);
     expect(lerpMood(a, b, 1).wraithRim).toBe(b.wraithRim);
     expect(lerpMood(a, b, 0.5).wraithRim).toBe(lerpColor(a.wraithRim, b.wraithRim, 0.5));
+  });
+});
+
+describe('night + moon handover', () => {
+  it('only night is fully starry; stars stay in 0..1', () => {
+    for (const m of MOODS) { expect(m.stars).toBeGreaterThanOrEqual(0); expect(m.stars).toBeLessThanOrEqual(1); }
+    expect(MOODS.find((m) => m.name === 'night')!.stars).toBe(1);
+    expect(MOODS.find((m) => m.name === 'dawn')!.stars).toBe(0);
+  });
+  it('key light is the sun while it is up', () => {
+    const k = keyLightDirection(9, 165), s = sunPosition(9, 165);
+    expect(k.x).toBeCloseTo(s.x); expect(k.y).toBeCloseTo(s.y); expect(k.z).toBeCloseTo(s.z);
+  });
+  it('after sunset the key light comes from above (the moon), never from under the world', () => {
+    for (const m of MOODS) expect(keyLightDirection(m.sky.elevation, m.sky.azimuth).y).toBeGreaterThan(0);
+    expect(keyLightDirection(-6, 150).y).toBeGreaterThan(0.3);
+  });
+  it('the handover is continuous (no light jump mid-crossfade)', () => {
+    let prev = keyLightDirection(MOON_HANDOVER_HI + 1, 150);
+    for (let e = MOON_HANDOVER_HI + 1; e >= MOON_HANDOVER_LO - 1; e -= 0.05) {
+      const k = keyLightDirection(e, 150);
+      expect(Math.hypot(k.x - prev.x, k.y - prev.y, k.z - prev.z)).toBeLessThan(0.01); // < ~0.6° per 0.05° of sun
+      expect(Math.hypot(k.x, k.y, k.z)).toBeCloseTo(1);
+      prev = k;
+    }
   });
 });

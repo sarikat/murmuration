@@ -19,9 +19,10 @@ export interface Mood {
   wraithRim: number; // player-bird rim + dissolve-edge colour; the mood's light on the wraith
   terrain: { color: number }; // ground chunks — dark desaturated variant of the fog color
   trees: { color: number };   // conifer silhouettes — near-black in the mood palette
+  stars: number; // 0..1 starfield opacity (night only; crossfades like everything else)
 }
 
-// Three moods, warm calming arc. Tuning is expected to change during playtest;
+// Four moods: a warm calming arc into a cool moonlit night. Tuning is expected to change during playtest;
 // keep the SHAPE stable (tests assert names/order/ranges, not exact values).
 export const MOODS: Mood[] = [
   {
@@ -37,6 +38,7 @@ export const MOODS: Mood[] = [
     wraithRim: 0xffb7c8,
     terrain: { color: 0x2e2a3e },
     trees: { color: 0x1c1828 },
+    stars: 0,
   },
   {
     name: 'golden',
@@ -49,6 +51,7 @@ export const MOODS: Mood[] = [
     wraithRim: 0xffc070,
     terrain: { color: 0x3a2e22 },
     trees: { color: 0x241d14 },
+    stars: 0,
   },
   {
     name: 'dusk',
@@ -61,8 +64,52 @@ export const MOODS: Mood[] = [
     wraithRim: 0xff8a5a,
     terrain: { color: 0x241c30 },
     trees: { color: 0x161020 },
+    stars: 0.08, // the first stars, so dusk→night arrives rather than switches
+  },
+  {
+    name: 'night',
+    // Sun well below the horizon: three's Sky falls to a deep blue-black with a
+    // faint glow at the horizon. The key light hands over to the moon
+    // (keyLightDirection), so the world isn't lit from underneath.
+    sky: { turbidity: 2, rayleigh: 1.2, mieCoefficient: 0.002, mieDirectionalG: 0.8, elevation: -6, azimuth: 150 },
+    // Brighter than it looks here: exposure (0.42) darkens lit surfaces a lot.
+    fog: { color: 0x2e3a66, near: 60, far: 1200 },
+    ambient: { color: 0x3a4a7a, intensity: 0.6 },
+    key: { color: 0xa8c0ff, intensity: 0.6 },
+    // Starlings as black cut-outs against the slightly brighter haze.
+    flockTint: 0x05060c,
+    // night — cold moonlit blue, reading against the 0x2e3a66 haze
+    wraithRim: 0x9fd8ff,
+    terrain: { color: 0x0e1322 },
+    trees: { color: 0x070912 },
+    stars: 1,
   },
 ];
+
+/** Sun elevation (deg) at/above which the key light is pure sun… */
+export const MOON_HANDOVER_HI = 2;
+/** …and at/below which it is pure moon. */
+export const MOON_HANDOVER_LO = -6; // = night's sun elevation: the handover spans the whole dusk→night fade
+export const MOON_ELEVATION = 28;
+/** Moon azimuth relative to the sun. NOT 180: blending two near-opposite
+ *  directions whips the normalized light around mid-fade. 40° keeps the
+ *  sun→moon handover a gentle ~45° arc. */
+export const MOON_AZIMUTH_OFFSET = 40;
+
+/**
+ * Direction the key light shines FROM. Above the horizon it is the sun; as the
+ * sun sets it blends (smoothly, so crossfades never jump) to a moon risen
+ * MOON_AZIMUTH_OFFSET around the sky from it. Unit vector, same convention as sunPosition.
+ */
+export function keyLightDirection(elevationDeg: number, azimuthDeg: number): { x: number; y: number; z: number } {
+  const sun = sunPosition(elevationDeg, azimuthDeg);
+  const moon = sunPosition(MOON_ELEVATION, azimuthDeg + MOON_AZIMUTH_OFFSET);
+  const t = clamp01((MOON_HANDOVER_HI - elevationDeg) / (MOON_HANDOVER_HI - MOON_HANDOVER_LO));
+  const k = t * t * (3 - 2 * t);
+  const x = sun.x + (moon.x - sun.x) * k, y = sun.y + (moon.y - sun.y) * k, z = sun.z + (moon.z - sun.z) * k;
+  const m = Math.hypot(x, y, z) || 1;
+  return { x: x / m, y: y / m, z: z / m };
+}
 
 /**
  * Sun unit vector from elevation/azimuth (degrees), matching three's
@@ -115,6 +162,7 @@ export function lerpMood(a: Mood, b: Mood, t: number): Mood {
     wraithRim: lerpColor(a.wraithRim, b.wraithRim, k),
     terrain: { color: lerpColor(a.terrain.color, b.terrain.color, k) },
     trees: { color: lerpColor(a.trees.color, b.trees.color, k) },
+    stars: lerp(a.stars, b.stars, k),
   };
 }
 
