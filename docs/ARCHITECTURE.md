@@ -25,10 +25,12 @@ world + the wraith pass + the polish pass** (render interpolation, winged
 flapping flock birds, horizon shimmer of distant flocks, procedural audio, a
 Night mood, `?seed=` worlds, CI). As a **peer**, the player now leads with a
 tapered, personal-space-respecting, follow-behind influence that brings a flock
-through a turn (ADR [0018](adr/0018-peer-leadership-tapered-influence.md)). The player bird is a dissolving shadow raptor
-(ADR [0015](adr/0015-wraith-pass-dissolving-player-bird.md)): a solid core whose
-extremities fray into rose-rimmed tatters, materializing under effort and coming
-apart on the glide, rimmed in the current mood's light. The fixed box is gone: an endless, deterministic forest of misty
+through a turn (ADR [0018](adr/0018-peer-leadership-tapered-influence.md)). The player is **the Shroud**
+(ADR [0021](adr/0021-the-shroud-player-character.md), building on
+[0015](adr/0015-wraith-pass-dissolving-player-bird.md)): a hooded wraith with
+cloak-blade wings, a constant teal soul-flame between its shoulders, three cloth
+streamers, and blade tips that break into smoke motes in the mood's light —
+materializing under effort, coming apart on the glide. The fixed box is gone: an endless, deterministic forest of misty
 conifer hills streams beneath you (ADR [0012](adr/0012-procedural-infinite-world-chunked-terrain.md)),
 with **multiple region-seeded flocks** discovered as you explore
 (ADR [0013](adr/0013-region-seeded-multi-flock-manager.md)) and a **floating
@@ -73,10 +75,12 @@ src/
            birdPose.ts (PURE — prev→current pose blend for the player bird)
            distantFlocks.ts + shimmer.ts (PURE curve) — fog-ignoring point-cloud
                     smudges for flocks 900–5500u from the camera (ADR 0013 gap)
-           predatorRenderer.ts · playerBirdRenderer.ts (shadowy eagle; wraith
-           dissolve/rim uniforms driven per frame)
+           predatorRenderer.ts · playerBirdRenderer.ts (the Shroud: hood + peak,
+           4 cloak-blades/wing with per-blade lag, soul-flame sprite, slit eyes;
+           world-space streamers + motes → applyOffset joins the rebase)
+           streamers.ts · wraithTrail.ts (PURE, tested — ribbon paths; mote ring buffer)
            radialBlurPass.ts · flightFeel.ts (PURE, tested)
-           wraith.ts (PURE, tested — solidity dynamics + fray weights)
+           wraith.ts (PURE, tested — solidity dynamics + fray weights: body | blade)
            wraithMaterial.ts (onBeforeCompile dissolve/rim on MeshStandardMaterial)
     terrain/ chunkManager.ts (streams displaced 320u ground planes + instanced
              cone trees around the follow point; keep 1800u / drop 2100u;
@@ -100,8 +104,9 @@ src/
            the last two steps (ADR 0017); WORLD_SEED (?seed=, ints or text) → Terrain/FlockManager/
            ChunkManager; follow point = player (fly) or orbit target (god);
            floating-origin rebase (|follow| > 16000 → shift by REGION_SIZE
-           multiples, ~1/s check); ?seed= · ?warmup=N · ?fly=1 · ?mood=N (instant,
-           no crossfade) · ?solidity=0..1 (the last three are capture-only)
+           multiples, ~1/s check); ?seed= · ?warmup=N · ?fly=1 (snaps the chase cam) ·
+           capture-only: ?mood=N (instant) · ?solidity=0..1 · ?chase=N ·
+           ?hud=0 · ?flywarm=N
 scripts/   metrics-loop.ts (npm run metrics-loop — headless knob sweep, ranked
            by WORST run; edit GRID)
 .github/   workflows/ci.yml (typecheck, test, build on push to main + PRs)
@@ -136,9 +141,7 @@ active bird/flock counts.
 ## Deferred
 
 Sim in a Web Worker (ADR 0020 — measured trigger); topological neighbours as
-default (ADR 0019 — needs its own tuning); Storms; fly-through volumetric clouds; wingtip smoke
-trails (they compete with the dissolve, and a trail is a buffer of stale world
-positions so it must join the floating-origin rebase — ADR 0014); solidity
+default (ADR 0019 — needs its own tuning); Storms; fly-through volumetric clouds; solidity
 reacting to flock proximity (needs flock queries in the render layer; belongs
 with M3); flock-bird possession; first-person
 camera; scoring/objectives;
@@ -147,7 +150,7 @@ persisted flock state across deactivation; GPU compute; public deploy.
 
 ## Testing strategy
 
-Headless Vitest (160 tests), run in CI. Golden fingerprints lock the sim's
+Headless Vitest (172 tests), run in CI. Golden fingerprints lock the sim's
 exact output; `peerScenario` turns ADR 0009's criteria into invariants. Over the pure core: determinism (seed
 reproducibility — flocks, noise, terrain, world layout, manager walk-paths),
 invariants (no NaN, speed bounded, roam bounds, terrain floor, player never

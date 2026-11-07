@@ -33,35 +33,32 @@ export const MAX_DISSOLVE = 0.92;
 
 /** Rim intensity when fully material / fully ghosted. RIM_MIN is a floor, not
  *  zero, so a dark bird stays legible against dusk's dark fog. */
-export const RIM_MIN = 0.35;
-export const RIM_MAX = 1.0;
+export const RIM_MIN = 0.3;
+/** Lowered for the Shroud (ADR 0021): it should read as a dark shape the
+ *  light catches, not a glowing one. */
+export const RIM_MAX = 0.65;
 
 // --- Where the bird frays ---
 
-export type FrayPart = 'body' | 'innerWing' | 'outerWing' | 'tail';
+/** 'body': hood, cowl, face, eyes — never frays (the legibility floor).
+ *  'blade': a cloak-blade of the Shroud's wing, authored with x ∈ [0,1] from
+ *  root to tip (the mesh is scaled to its real length afterwards). */
+export type FrayPart = 'body' | 'blade';
 
-/** Local-space extents the wing/tail shapes are authored in
- *  (see playerBirdRenderer's make*Geometry functions). */
-const INNER_WING_SPAN = 1.5;  // shoulder x=0 -> wrist x=1.5
-const OUTER_WING_SPAN = 1.8;  // wrist x=0 -> swept tip x=1.8
-const TAIL_LENGTH = 1.38;     // root z=0 -> feather notches z=-1.38
-const WRIST_FRAY = 0.35;      // fray weight at the wrist, shared by both panels
+/** Fraction of each blade (from the root) that never frays, so the wing's
+ *  shape always reads; the outer part tapers into the smoke motes. */
+export const BLADE_SOLID = 0.45;
 
 /**
  * Fray weight (0..1) for a vertex, from the local coordinates each part is
- * authored in. 0 never dissolves; 1 frays hardest. Continuous across the wrist
- * joint so the wing does not show a seam as it comes apart.
+ * authored in. 0 never dissolves; 1 frays hardest.
  */
-export function frayWeight(part: FrayPart, x: number, z: number): number {
+export function frayWeight(part: FrayPart, x: number, _z: number): number {
   switch (part) {
     case 'body':
       return 0;
-    case 'innerWing':
-      return clamp01(x / INNER_WING_SPAN) * WRIST_FRAY;
-    case 'outerWing':
-      return WRIST_FRAY + clamp01(x / OUTER_WING_SPAN) * (1 - WRIST_FRAY);
-    case 'tail':
-      return clamp01(-z / TAIL_LENGTH);
+    case 'blade':
+      return clamp01((x - BLADE_SOLID) / (1 - BLADE_SOLID));
   }
 }
 

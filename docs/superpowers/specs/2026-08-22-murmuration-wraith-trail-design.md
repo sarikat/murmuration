@@ -1,7 +1,7 @@
 # Wraith trail — the wings end in smoke
 
 - **Date:** 2026-08-22
-- **Status:** Approved, not yet implemented
+- **Status:** Implemented 2026-11-07 as part of ADR 0021 (the Shroud) — motes come off cloak-blades rather than an outer wing panel
 - **Supersedes nothing.** Extends the wraith pass (ADR 0015,
   `2026-08-18-murmuration-wraith-pass-design.md`). ADR 0015's dissolve stays;
   this changes what the dissolve is *for*.

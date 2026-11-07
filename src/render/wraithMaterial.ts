@@ -4,7 +4,7 @@ import { frayWeight, type FrayPart } from './wraith';
 
 /** Width of the glowing band before the discard threshold. Wider reads softer
  *  and blooms more; narrower reads like a sharper tear. */
-const EDGE_WIDTH = 0.22;
+const EDGE_WIDTH = 0.08; // the Shroud (ADR 0021): a thin hairline, not a burning band — wide edges read as embers/decay
 /** Object-space frequency of the dissolve noise — how coarse the tatters are.
  *  At 3.5 a wing panel got ~6 noise cells, i.e. 2-3px tatters at the chase
  *  camera's framing: sub-perceptual. Lower means fewer, bigger, readable ones. */
@@ -13,7 +13,7 @@ const NOISE_SCALE = 2.0;
 const NOISE_DRIFT = 0.08;
 /** Fresnel falloff exponent for the rim. Higher = tighter to the silhouette;
  *  at 3.0 the rim was a hairline on a ~65px bird and carried no mood colour. */
-const RIM_POWER = 1.7;
+const RIM_POWER = 3.5; // the chase camera sees the flat cloak-blades at ~20° grazing; a soft falloff lit the whole surface
 
 export interface WraithUniforms {
   uDissolve: { value: number };
@@ -149,7 +149,7 @@ export function createWraithMaterial(opts: {
            // The band just inside the discard threshold burns — this both hides
            // discard aliasing and feeds the bloom composer.
            float wEdge = 1.0 - smoothstep(wErosion, wErosion + ${EDGE_WIDTH.toFixed(2)}, wNoise);
-           outgoingLight += uRimColor * wEdge * step(0.001, wErosion);
+           outgoingLight += uRimColor * wEdge * step(0.001, wErosion) * 0.55;
          }
          #include <opaque_fragment>`
       );

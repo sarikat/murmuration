@@ -1,7 +1,7 @@
 // src/render/wraith.test.ts
 import { describe, it, expect } from 'vitest';
 import {
-  initialWraithState, stepWraith, wraithVisuals, frayWeight,
+  initialWraithState, stepWraith, wraithVisuals, frayWeight, BLADE_SOLID,
   MAX_DISSOLVE, CHARGE_HALF_LIFE, RIM_MIN, RIM_MAX,
 } from './wraith';
 
@@ -125,16 +125,15 @@ describe('wraithVisuals', () => {
     expect(frayWeight('body', 99, -99)).toBe(0);
     const front = 1 - wraithVisuals(0).dissolve;
     expect(frayWeight('body', 99, -99)).toBeLessThan(front);
-    // ...and the shoulder end of each wing stays welded to it.
-    expect(frayWeight('innerWing', 0, 0)).toBeLessThan(front);
+    // ...and the root of every blade stays welded to it.
+    expect(frayWeight('blade', BLADE_SOLID, 0)).toBeLessThan(front);
   });
 
-  it('carries the erosion front INBOARD of the wrist', () => {
-    // Regression on the first playtest: a 0.65 cap parked the front exactly at
-    // the wrist (aFray 0.35), so the inner wings, body and tail root were
-    // arithmetically incapable of fraying. At the chase camera that left ~75%
-    // of the silhouette hard-edged and the bird read as an ordinary bird.
-    expect(1 - wraithVisuals(0).dissolve).toBeLessThan(0.35);
+  it('lets a fully ghosted blade erode from just past its solid root', () => {
+    // A front parked at the tip would leave the wing hard-edged (the first
+    // wraith playtest's failure); it must reach back near the solid root.
+    const front = 1 - wraithVisuals(0).dissolve;
+    expect(frayWeight('blade', BLADE_SOLID + 0.1, 0)).toBeGreaterThan(front);
   });
 
   it('runs rim intensity OPPOSITE to solidity', () => {
@@ -156,28 +155,19 @@ describe('frayWeight', () => {
     expect(frayWeight('body', 2, 2)).toBe(0);
   });
 
-  it('ramps the inner wing from the shoulder to the wrist', () => {
-    expect(frayWeight('innerWing', 0, 0)).toBeCloseTo(0, 6);
-    expect(frayWeight('innerWing', 1.5, 0)).toBeCloseTo(0.35, 6);
+  it('keeps each blade solid from the root to BLADE_SOLID', () => {
+    expect(frayWeight('blade', 0, 0)).toBe(0);
+    expect(frayWeight('blade', BLADE_SOLID, 0)).toBe(0);
   });
 
-  it('continues the outer wing from the wrist to the swept tip', () => {
-    expect(frayWeight('outerWing', 0, 0)).toBeCloseTo(0.35, 6);
-    expect(frayWeight('outerWing', 1.8, 0)).toBeCloseTo(1, 6);
-  });
-
-  it('is continuous across the wrist joint', () => {
-    expect(frayWeight('outerWing', 0, 0)).toBeCloseTo(frayWeight('innerWing', 1.5, 0), 6);
-  });
-
-  it('ramps the tail from root to feather notches', () => {
-    expect(frayWeight('tail', 0, 0)).toBeCloseTo(0, 6);
-    expect(frayWeight('tail', 0, -1.38)).toBeCloseTo(1, 6);
+  it('ramps to full fray at the blade tip, monotonically', () => {
+    expect(frayWeight('blade', 1, 0)).toBeCloseTo(1, 6);
+    let prev = -1;
+    for (let x = 0; x <= 1; x += 0.05) { const w = frayWeight('blade', x, 0); expect(w).toBeGreaterThanOrEqual(prev); prev = w; }
   });
 
   it('clamps into [0,1] outside the authored extents', () => {
-    expect(frayWeight('outerWing', 99, 0)).toBe(1);
-    expect(frayWeight('innerWing', -99, 0)).toBe(0);
-    expect(frayWeight('tail', 0, -99)).toBe(1);
+    expect(frayWeight('blade', 99, 0)).toBe(1);
+    expect(frayWeight('blade', -99, 0)).toBe(0);
   });
 });

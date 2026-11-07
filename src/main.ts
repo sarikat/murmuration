@@ -62,7 +62,12 @@ const renderGround: HeightSampler = {
 const env = createSceneEnv(canvas);
 const chunks = new ChunkManager(env.scene, terrain, WORLD_SEED);
 const god = new GodCamera(env.camera, canvas);
-const flightCamera = new FlightCamera(env.camera);
+// `?chase=N`: chase-camera distance (default 42). Capture/inspection only —
+// the bird is small at the real framing, so close-ups need this.
+const chaseParam = Number(new URLSearchParams(location.search).get('chase'));
+const flightCamera = Number.isFinite(chaseParam) && chaseParam > 0
+  ? new FlightCamera(env.camera, chaseParam, chaseParam * 0.36)
+  : new FlightCamera(env.camera);
 const flocksR = new FlocksRenderer(env.scene);
 const distantR = new DistantFlocks(env.scene);
 const predR = new PredatorRenderer(env.scene, influence.radius);
@@ -122,7 +127,10 @@ document.addEventListener('pointerlockchange', () => {
   if (!flightController.isLocked && modeManager.mode === 'fly') modeManager.set('god');
 });
 
-function resize() { env.resize(window.innerWidth, window.innerHeight); }
+function resize() {
+  env.resize(window.innerWidth, window.innerHeight);
+  playerBirdRenderer.setViewport(window.innerHeight * env.renderer.getPixelRatio(), env.camera.fov);
+}
 window.addEventListener('resize', resize);
 resize();
 
@@ -134,7 +142,20 @@ function followPos(): { x: number; y: number; z: number } {
 // Optional `?fly=1`: start in fly mode. Headless capture cannot press F, and
 // the player bird is hidden in God mode, so without this a screenshot of the
 // bird is impossible. Same purpose as `?warmup=N` below.
-if (new URLSearchParams(location.search).get('fly') === '1') modeManager.set('fly');
+if (new URLSearchParams(location.search).get('fly') === '1') { modeManager.set('fly'); flightCamera.snapNext(); }
+// Optional `?flywarm=N` (with ?fly=1): pre-fly the player N steps along a
+// gentle banking path, so a capture shows the streamers' trailing shape.
+const flywarm = parseInt(new URLSearchParams(location.search).get('flywarm') ?? '0', 10) || 0;
+for (let s = 0; s < flywarm; s++) {
+  playerBird.step(1 / 60, { yaw: 0.35, pitch: 0, throttle: 0, flap: false });
+  copyPose(prevPose, playerBird);
+  playerBirdRenderer.update(playerBird, env.environment.mood.wraithRim);
+}
+// Optional `?hud=0`: start in clean view (captures; same as pressing `).
+if (new URLSearchParams(location.search).get('hud') === '0') {
+  const hud = document.getElementById('hud');
+  if (hud) hud.style.display = 'none';
+}
 // Optional `?mood=N`: start on mood N with no crossfade, so headless capture
 // (which only gets a few frames) sees the real mood, not a mid-fade blend.
 const moodParam = new URLSearchParams(location.search).get('mood');
@@ -172,6 +193,7 @@ function maybeRebase(): void {
   god.controls.target.x -= dx;
   god.controls.target.z -= dz;
   distantR.invalidate(); // cached shimmer homes are in the old frame
+  playerBirdRenderer.applyOffset(dx, dz); // streamers + smoke motes are world-space
 }
 
 const DT = 1 / 60;

@@ -8,37 +8,26 @@ _Last updated: 2026-11-07_
 
 ## ⏭️ NEXT SESSION — START HERE
 
-**Branch `polish-pass` (on top of `wraith-pass`, neither merged to `main`).**
-`wraith-pass` now includes the coordinated-turn commit (`4c3461c`, ADR 0016)
-— it is committed, not "uncommitted" as earlier notes said. `polish-pass`
-adds, one commit each: CI + golden fingerprints · allocation-free sim step
-(1.87 → ~1.0 ms/step @600 birds, bit-identical) · render interpolation
-(ADR 0017) · `?seed=` · metrics-loop + **Milestone 3 peer leadership**
-(ADR 0018) · flapping chevron flock birds · distant-flock horizon shimmer ·
-procedural audio · Night mood · opt-in topological neighbours (ADR 0019,
-experimental) · Web Worker deferred (ADR 0020). 160 tests green, typecheck
-clean, `npm run build` clean.
+`wraith-pass` and `polish-pass` are **merged to `main` and pushed**
+(2026-11-07, fast-forward; CI green on GitHub).
 
-**Everything needs ONE interactive playtest before merge** (headless capture
-can't judge motion, sound or feel):
-1. `cd ~/Code/murmuration && npm run dev -- --port 5180 --strictPort`
-2. Smoothness — orbit/fly; should no longer judder (esp. on 120 Hz).
-3. Peer — `F`, `P` (peer), fly into a flock and turn: it should come with
-   you, keep its spacing, and not ball up on you. Too loose? Try
-   `FLY_WEIGHT.peer` 4 in `main.ts` (and `peerScenario` default) — 5+ risks
-   collapse; check with `npm run metrics-loop`.
-4. Flock birds — do the wingbeats read? Knobs: `render/birdTraits.ts`
-   (`FLAP_HZ_*`, `SCALE_*`), `FLAP_AMPLITUDE` in `flocksRenderer.ts`.
-5. Shimmer — far flocks should be faint morphing smudges, fading as you
-   approach. Knobs: `render/shimmer.ts` (`SHIMMER_*`).
-6. Sound — first click/key starts it; `N` mutes. Wind with speed; whoosh near
-   flocks. Levels in `audio/mix.ts`. **Never heard by Claude — unverified.**
-7. Night — `M` to cycle. Birds are black on dark blue; contrast is a taste
-   call (`night` in `moods.ts`, `NightDome` zenith in `stars.ts`).
-8. Wraith + coordinated-turn feel (still pending from before).
+**New branch `wraith-redesign`: the Shroud** (ADR 0021) — the player is now a
+hooded wraith with cloak-blade wings, a teal soul-flame, three cloth streamers
+and smoke motes off the blade tips. Verified by headless capture in all four
+moods at solidity 0/1 and at the real chase distance. **Awaiting playtest of
+motion + feel**, then merge:
+1. `cd ~/Code/murmuration && npm run dev -- --port 5180 --strictPort`, `F`.
+2. Glide (smoke pours, soul dims) vs. flap hard (blades go matte, soul flares).
+3. Does a wingbeat ripple through the blade fan like cloth? (`BLADE_LAG`,
+   `FLAP_*`, `RIPPLE` at the top of `render/playerBirdRenderer.ts`.)
+4. Bank hard — streamers should twist. Too heavy/light? `STREAMER_WIDTH`,
+   `render/streamers.ts` `STREAMER_POINTS`/`SAMPLE_SPACING`.
+5. Hold `C` to look at its face (void + slit eyes) — never checked by Claude.
+6. Close-up capture recipe: `?fly=1&chase=18&hud=0&flywarm=90&mood=N&solidity=S`.
 
-Then merge `wraith-pass` → `main`, then `polish-pass`; push (`gh auth switch
---user sarikat` first). CI runs on push to `main` and on PRs.
+**Still pending from the polish pass playtest** (Sarika said "looks great",
+but not every item was called out): peer leadership feel, audio levels, night
+contrast — checklist in the log entry for 2026-11-07 below.
 
 **Not started / needs a decision from Sarika:** the game objective (Phase 4 —
 e.g. herd a flock to a roost at dusk; as hawk, split one bird off), Storms,
@@ -320,3 +309,17 @@ tools when the code that needs them exists:
   neighbours opt-in only — they don't self-organize with current weights
   (ADR 0019). Worker deferred with a measured trigger (ADR 0020). 160 tests.
   **Awaiting user playtest; nothing merged or pushed.**
+- 2026-11-07 — Merged `wraith-pass` + `polish-pass` → `main` (fast-forward),
+  pushed; first CI run green (54 s). Started `wraith-redesign`: **the Shroud**
+  (ADR 0021) per Sarika's ask for a darker, simpler, more characterful player.
+  Key finding: the eagle's amber eyes (ADR 0015's identity anchor) are never
+  visible from the chase camera — the new anchor is a soul-flame on the back,
+  drawn through the hood. Implemented the approved-but-unbuilt wraith-trail
+  spec (motes) plus cloth streamers; both join the rebase. First capture
+  glowed orange-red all over (grazing-angle fresnel on flat blades + wide
+  burning edge = the "decay" look again) → RIM_POWER 3.5, RIM_MAX 0.65, thin
+  faint edge. Motes were 25 px blobs → shrunk ~3.5×. Streamers read as one
+  wide sash toward the camera → shorter, thinner, spread. One unexplained
+  all-black headless frame on a cold first load; did not reproduce in ~12
+  later captures. Capture params: ?chase ?hud=0 ?flywarm; ?fly=1 snaps the
+  camera. 172 tests.

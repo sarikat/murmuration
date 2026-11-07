@@ -1,6 +1,6 @@
 # ADR 0015: Wraith pass (dissolving player bird)
 
-- **Status:** Accepted
+- **Status:** Accepted — partially superseded by ADR 0021 (character design; identity anchor)
 - **Date:** 2026-08-18
 
 ## Context
