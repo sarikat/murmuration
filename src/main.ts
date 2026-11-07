@@ -30,7 +30,18 @@ const cfg: BoidsConfig = { ...defaultConfig };
 const influence = makeInfluence({ role: 'predator', active: false });
 
 // One seed describes the whole world: terrain, trees, and flock layout.
-const WORLD_SEED = 1;
+// `?seed=N` picks another world — share the URL and the recipient flies the
+// same hills and meets the same flocks (generation is stateless, ADR 0012).
+const WORLD_SEED = parseSeed(new URLSearchParams(location.search).get('seed'));
+
+/** Integer seeds pass through; any other text hashes to one (so ?seed=heron works). */
+function parseSeed(raw: string | null): number {
+  if (raw === null || raw === '') return 1;
+  if (/^-?\d+$/.test(raw)) return Number(raw) | 0;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h | 0;
+}
 const terrain = new Terrain({ seed: WORLD_SEED, ...defaultTerrainConfig });
 const manager = new FlockManager(cfg, terrain, WORLD_SEED);
 
