@@ -1,6 +1,6 @@
 # ADR 0009: Peer influence as its own milestone (influence without convergence)
 
-- **Status:** Accepted
+- **Status:** Accepted — mechanism implemented in ADR 0018
 - **Date:** 2026-08-01
 
 ## Context

@@ -2,11 +2,6 @@ import { mulberry32 } from './rng';
 import { SpatialHash } from './spatialHash';
 import type { Influence } from './influence';
 
-// Interim peer-mode fraction: how much a peer's positional cohesion counts vs.
-// its heading alignment. Kept low so leading the flock doesn't collapse it into
-// a ball. Milestone 3 (ADR 0009) replaces this with spacing-preserving dynamics.
-const PEER_COHESION = 0.15;
-
 /**
  * Shared, live-tunable behavior parameters. One object is shared by every
  * active flock, so the Cockpit sliders affect them all. Per-flock identity
@@ -22,6 +17,11 @@ export interface BoidsConfig {
   separationWeight: number;
   alignmentWeight: number;
   cohesionWeight: number;
+  // Peer leadership (Milestone 3, ADR 0018) — "influence without convergence".
+  peerFalloff: number;      // influence strength = (1 - d/radius)^peerFalloff; 0 = flat (hard edge)
+  peerPersonalSpace: number; // radius of the repulsion bubble around the leader
+  peerFollowDistance: number; // birds stream toward a point this far BEHIND the leader…
+  peerFollowWeight: number;   // …with this strength (fraction of the alignment pull)
 }
 
 export const defaultConfig: BoidsConfig = {
@@ -34,6 +34,13 @@ export const defaultConfig: BoidsConfig = {
   separationWeight: 1.7,
   alignmentWeight: 1.0,
   cohesionWeight: 0.9,
+  // Chosen by `npm run metrics-loop`, ranked by WORST run (ADR 0018). Spacing
+  // collapses as influence weight × peerFollowWeight grows past ~1.5; the
+  // default (weight 3 × 0.25 = 0.75) keeps a wide margin.
+  peerFalloff: 0.5,
+  peerPersonalSpace: 40,
+  peerFollowDistance: 60,
+  peerFollowWeight: 0.25,
 };
 
 /** Per-flock identity: where it lives, how many birds, its RNG seed. */
@@ -171,16 +178,36 @@ export class Flock {
           if (influence.role === 'predator') {
             steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce); // away from influence
             ax += S.x * influence.weight; ay += S.y * influence.weight; az += S.z * influence.weight;
-          } else { // 'peer' — you lead: the flock mainly ALIGNS to your heading
-            // (that is the influence), with only a light pull toward your position
-            // so it follows without collapsing into a ball on you. Richer,
-            // spacing-preserving peer dynamics are Milestone 3 (ADR 0009).
-            steer(influence.vel.x, influence.vel.y, influence.vel.z, vx, vy, vz, c.maxSpeed, c.maxForce);
-            const sax = S.x, say = S.y, saz = S.z;
-            steer(-dx, -dy, -dz, vx, vy, vz, c.maxSpeed, c.maxForce); // toward influence.pos
-            ax += (sax + S.x * PEER_COHESION) * influence.weight;
-            ay += (say + S.y * PEER_COHESION) * influence.weight;
-            az += (saz + S.z * PEER_COHESION) * influence.weight;
+          } else {
+            // 'peer' — you lead (ADR 0018). Influence tapers smoothly to zero at
+            // the radius, so nearby birds turn hard and distant ones turn mostly
+            // because their NEIGHBOURS did (alignment carries it through the
+            // flock as a wave) — not every bird slaved to your heading at once.
+            const d = Math.sqrt(d2);
+            const w = influence.weight * Math.pow(1 - d / influence.radius, c.peerFalloff);
+            // 1) heading: adopt the leader's travel direction.
+            const ivx = influence.vel.x, ivy = influence.vel.y, ivz = influence.vel.z;
+            steer(ivx, ivy, ivz, vx, vy, vz, c.maxSpeed, c.maxForce);
+            ax += S.x * w; ay += S.y * w; az += S.z * w;
+            if (d < c.peerPersonalSpace) {
+              // 2) personal space: never pile onto the avatar.
+              const k = influence.weight * (1 - d / c.peerPersonalSpace);
+              steer(dx, dy, dz, vx, vy, vz, c.maxSpeed, c.maxForce);
+              ax += S.x * k; ay += S.y * k; az += S.z * k;
+            } else if (c.peerFollowWeight > 0) {
+              // 3) follow: stream toward a point BEHIND the leader ("where we're
+              // going"), never toward the leader itself ("come to me").
+              const im = Math.sqrt(ivx * ivx + ivy * ivy + ivz * ivz);
+              const back = im > 0 ? c.peerFollowDistance / im : 0;
+              steer(
+                influence.pos.x - ivx * back - xi,
+                influence.pos.y - ivy * back - yi,
+                influence.pos.z - ivz * back - zi,
+                vx, vy, vz, c.maxSpeed, c.maxForce,
+              );
+              const f = w * c.peerFollowWeight;
+              ax += S.x * f; ay += S.y * f; az += S.z * f;
+            }
           }
         }
       }

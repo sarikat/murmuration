@@ -3,6 +3,7 @@
 // refactor that changes the arithmetic; these can. If a fingerprint changes,
 // the sim's behaviour changed — that must be a deliberate, ADR-backed decision,
 // after which you update the constant here.
+// History: peer 'be158c32' → '2e43d025' (ADR 0018, M3 peer leadership).
 import { describe, it, expect } from 'vitest';
 import { Flock, defaultConfig } from './flock';
 import { makeInfluence } from './influence';
@@ -46,4 +47,4 @@ describe('golden sim fingerprints', () => {
   });
 });
 
-const GOLDEN = { none: 'd2f12f25', predator: '768d3620', peer: 'be158c32', player: 'e0a78fc0' };
+const GOLDEN = { none: 'd2f12f25', predator: '768d3620', peer: '2e43d025', player: 'e0a78fc0' };

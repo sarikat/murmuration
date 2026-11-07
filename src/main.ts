@@ -22,7 +22,7 @@ import { ChunkManager } from './render/terrain/chunkManager';
 // Fly-mode influence tuning: as a predator the player pushes birds away over a
 // tighter zone; as a peer it leads them over a wider, gentler one.
 const FLY_RADIUS = { predator: 90, peer: 200 } as const;
-const FLY_WEIGHT = { predator: 4, peer: 2.5 } as const;
+const FLY_WEIGHT = { predator: 4, peer: 3 } as const; // peer: tuned with the M3 falloff (ADR 0018)
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
 const cfg: BoidsConfig = { ...defaultConfig };
