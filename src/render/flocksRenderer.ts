@@ -27,11 +27,18 @@ export class FlocksRenderer {
     scene.add(this.mesh);
   }
 
-  update(manager: FlockManager): void {
+  /** `alpha` ∈ [0,1]: how far the display frame sits between the previous and
+   *  current fixed sim step (the accumulator remainder / DT). */
+  update(manager: FlockManager, alpha = 1): void {
+    const a = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
     let w = 0;
     for (const flock of manager.active.values()) {
       for (let i = 0; i < flock.count && w < CAPACITY; i++) {
-        this.dummy.position.set(flock.posX[i], flock.posY[i], flock.posZ[i]);
+        this.dummy.position.set(
+          flock.prevPosX[i] + (flock.posX[i] - flock.prevPosX[i]) * a,
+          flock.prevPosY[i] + (flock.posY[i] - flock.prevPosY[i]) * a,
+          flock.prevPosZ[i] + (flock.posZ[i] - flock.prevPosZ[i]) * a,
+        );
         this.dir.set(flock.velX[i], flock.velY[i], flock.velZ[i]);
         if (this.dir.lengthSq() > 1e-6) {
           this.dir.normalize();

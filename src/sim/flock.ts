@@ -56,6 +56,10 @@ export class Flock {
   floorY: number;
   readonly posX: Float32Array; readonly posY: Float32Array; readonly posZ: Float32Array;
   readonly velX: Float32Array; readonly velY: Float32Array; readonly velZ: Float32Array;
+  /** Positions at the start of the most recent step. The render layer blends
+   *  prev→current by the fixed-step remainder so motion is smooth at any
+   *  display refresh rate. Never read by the sim itself. */
+  readonly prevPosX: Float32Array; readonly prevPosY: Float32Array; readonly prevPosZ: Float32Array;
   private readonly accX: Float32Array; private readonly accY: Float32Array; private readonly accZ: Float32Array;
   private readonly hash: SpatialHash;
   private readonly neighbors: Int32Array; // reusable neighbor-index buffer for gather()
@@ -69,6 +73,7 @@ export class Flock {
     this.floorY = spawn.floorY;
     this.posX = new Float32Array(n); this.posY = new Float32Array(n); this.posZ = new Float32Array(n);
     this.velX = new Float32Array(n); this.velY = new Float32Array(n); this.velZ = new Float32Array(n);
+    this.prevPosX = new Float32Array(n); this.prevPosY = new Float32Array(n); this.prevPosZ = new Float32Array(n);
     this.accX = new Float32Array(n); this.accY = new Float32Array(n); this.accZ = new Float32Array(n);
     this.hash = new SpatialHash(cfg.perceptionRadius);
     this.neighbors = new Int32Array(n);
@@ -89,6 +94,7 @@ export class Flock {
       this.velY[i] = u * speed;
       this.velZ[i] = Math.sin(t) * r * speed;
     }
+    this.prevPosX.set(this.posX); this.prevPosY.set(this.posY); this.prevPosZ.set(this.posZ);
   }
 
   get count(): number { return this.n; }
@@ -100,6 +106,8 @@ export class Flock {
     for (let i = 0; i < this.n; i++) {
       this.posX[i] -= dx;
       this.posZ[i] -= dz;
+      this.prevPosX[i] -= dx;
+      this.prevPosZ[i] -= dz;
     }
   }
 
@@ -110,6 +118,7 @@ export class Flock {
     const pvx = this.velX, pvy = this.velY, pvz = this.velZ;
     const nb = this.neighbors;
     const S = STEER; // shared scratch for steer() results — no per-call allocation
+    this.prevPosX.set(px); this.prevPosY.set(py); this.prevPosZ.set(pz);
     this.hash.rebuild(px, py, pz, this.n);
 
     for (let i = 0; i < this.n; i++) {

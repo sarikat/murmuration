@@ -7,6 +7,7 @@ import { Terrain, defaultTerrainConfig, type HeightSampler } from './sim/terrain
 import { REGION_SIZE } from './sim/worldGen';
 import { createSceneEnv } from './render/sceneEnv';
 import { speedToBlurStrength } from './render/flightFeel';
+import { makePose, copyPose, lerpPose } from './render/birdPose';
 import { GodCamera } from './camera/godCamera';
 import { FlightCamera } from './camera/flightCamera';
 import { FlocksRenderer } from './render/flocksRenderer';
@@ -52,6 +53,10 @@ const flocksR = new FlocksRenderer(env.scene);
 const predR = new PredatorRenderer(env.scene, influence.radius);
 const playerBird = new PlayerBird(defaultPlayerConfig, {}, renderGround);
 const playerBirdRenderer = new PlayerBirdRenderer(env.scene);
+// Render interpolation: the bird's pose at the previous fixed step, and the
+// blended pose actually drawn this frame (see render/birdPose.ts).
+const prevPose = makePose(playerBird);
+const drawPose = makePose(playerBird);
 playerBirdRenderer.setVisible(false);
 
 const flightController = new FlightController(canvas);
@@ -134,6 +139,8 @@ function maybeRebase(): void {
   worldOrigin.z += dz;
   playerBird.pos.x -= dx;
   playerBird.pos.z -= dz;
+  prevPose.pos.x -= dx;
+  prevPose.pos.z -= dz;
   // In fly mode influence.pos aliases playerBird.pos — don't shift it twice.
   if (influence.pos !== playerBird.pos) { influence.pos.x -= dx; influence.pos.z -= dz; }
   manager.applyOffset(dx, dz);
@@ -154,11 +161,13 @@ let fpsAt = last;
 let nndCache = 0;
 
 function frame(now: number) {
-  acc += Math.min(0.1, (now - last) / 1000);
+  const frameDt = Math.min(0.1, (now - last) / 1000);
+  acc += frameDt;
   last = now;
   while (acc >= DT) {
     if (modeManager.mode === 'fly') {
       const c = flightController.sample();
+      copyPose(prevPose, playerBird);
       playerBird.step(DT, c);
       // The player bird governs the influence each fixed step (before the flocks read it).
       influence.active = true;
@@ -168,21 +177,25 @@ function frame(now: number) {
       influence.radius = FLY_RADIUS[flightController.role];
       influence.weight = FLY_WEIGHT[flightController.role];
       manager.update(DT, playerBird.pos, influence);
-      const lk = flightController.look;
-      flightCamera.update(playerBird, DT, lk.yaw, lk.pitch);
     } else {
+      copyPose(prevPose, playerBird); // bird is parked in God; keep prev in sync
       manager.update(DT, followPos(), influence);
     }
     acc -= DT;
   }
   // Floating-origin check ~1/s (sub-millisecond when it fires).
   if (now - rebaseAt >= 1000) { rebaseAt = now; maybeRebase(); }
-  flocksR.update(manager);
+  // How far this display frame sits between the last two fixed steps.
+  const alpha = acc / DT;
+  flocksR.update(manager, alpha);
+  lerpPose(drawPose, prevPose, playerBird, alpha);
   if (modeManager.mode === 'fly') {
     // In fly mode the influence rides the player bird; don't draw the red
     // predator sphere on top of them (it's the God-mode drag cursor).
     predR.setVisible(false);
-    playerBirdRenderer.update(playerBird, env.environment.mood.wraithRim);
+    const lk = flightController.look;
+    flightCamera.update(drawPose, frameDt, lk.yaw, lk.pitch);
+    playerBirdRenderer.update(drawPose, env.environment.mood.wraithRim);
   } else {
     predR.update(influence);
     god.update();

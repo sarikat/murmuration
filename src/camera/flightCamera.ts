@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PlayerBird } from '../sim/playerBird';
+import type { BirdPose } from '../render/birdPose';
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
@@ -21,7 +21,7 @@ export class FlightCamera {
   ) {}
 
   /** lookYaw/lookPitch (radians) are the free-look orbit offset; 0 = straight chase. */
-  update(bird: PlayerBird, dt: number, lookYaw = 0, lookPitch = 0): void {
+  update(bird: BirdPose, dt: number, lookYaw = 0, lookPitch = 0): void {
     this.fwd.set(bird.vel.x, bird.vel.y, bird.vel.z);
     if (this.fwd.lengthSq() < 1e-6) this.fwd.set(0, 0, 1); else this.fwd.normalize();
 

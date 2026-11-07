@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PlayerBird } from '../sim/playerBird';
+import type { BirdPose } from './birdPose';
 import { initialWraithState, stepWraith, wraithVisuals } from './wraith';
 import { createWraithMaterial, setFrayAttribute, type WraithUniforms } from './wraithMaterial';
 
@@ -142,7 +142,7 @@ export class PlayerBirdRenderer {
 
   setVisible(v: boolean): void { this.root.visible = v; }
 
-  update(bird: PlayerBird, rimHex: number): void {
+  update(bird: BirdPose, rimHex: number): void {
     this.root.position.set(bird.pos.x, bird.pos.y, bird.pos.z);
     this.dir.set(bird.vel.x, bird.vel.y, bird.vel.z);
     if (this.dir.lengthSq() > 1e-6) {
