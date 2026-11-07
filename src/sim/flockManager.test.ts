@@ -128,3 +128,30 @@ describe('FlockManager', () => {
     expect([...b.active.keys()]).toEqual([...a.active.keys()]);
   });
 });
+
+describe('FlockManager.flocksWithin', () => {
+  it('lists active and inactive flocks within range, flagged, nearest first', () => {
+    const m = make();
+    m.update(DT, { x: 0, y: 0, z: 0 });
+    const far = m.flocksWithin({ x: 0, y: 0, z: 0 }, 6000);
+    expect(far.filter((f) => f.active).length).toBe(m.active.size);
+    expect(far.some((f) => !f.active)).toBe(true);
+    for (const f of far) {
+      expect(f.active).toBe(m.active.has(`${f.spec.rx},${f.spec.rz}`));
+      expect(f.d).toBeLessThanOrEqual(6000);
+    }
+    for (let i = 1; i < far.length; i++) expect(far[i].d).toBeGreaterThanOrEqual(far[i - 1].d);
+  });
+
+  it('survives a floating-origin rebase (same flocks, shifted homes)', () => {
+    const m = make();
+    m.update(DT, { x: 0, y: 0, z: 0 });
+    const before = m.flocksWithin({ x: 0, y: 0, z: 0 }, 6000);
+    const dx = REGION_SIZE * 3, dz = -REGION_SIZE * 2;
+    m.applyOffset(dx, dz);
+    const after = m.flocksWithin({ x: -dx, y: 0, z: -dz }, 6000);
+    expect(after.map((f) => f.spec.seed)).toEqual(before.map((f) => f.spec.seed));
+    expect(after[0].home.x).toBeCloseTo(before[0].home.x - dx, 6);
+    expect(after[0].home.z).toBeCloseTo(before[0].home.z - dz, 6);
+  });
+});

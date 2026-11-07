@@ -11,6 +11,7 @@ import { makePose, copyPose, lerpPose } from './render/birdPose';
 import { GodCamera } from './camera/godCamera';
 import { FlightCamera } from './camera/flightCamera';
 import { FlocksRenderer } from './render/flocksRenderer';
+import { DistantFlocks } from './render/distantFlocks';
 import { PredatorRenderer } from './render/predatorRenderer';
 import { PlayerBirdRenderer } from './render/playerBirdRenderer';
 import { ModeManager } from './camera/modeManager';
@@ -61,6 +62,7 @@ const chunks = new ChunkManager(env.scene, terrain, WORLD_SEED);
 const god = new GodCamera(env.camera, canvas);
 const flightCamera = new FlightCamera(env.camera);
 const flocksR = new FlocksRenderer(env.scene);
+const distantR = new DistantFlocks(env.scene);
 const predR = new PredatorRenderer(env.scene, influence.radius);
 const playerBird = new PlayerBird(defaultPlayerConfig, {}, renderGround);
 const playerBirdRenderer = new PlayerBirdRenderer(env.scene);
@@ -161,6 +163,7 @@ function maybeRebase(): void {
   env.camera.position.z -= dz;
   god.controls.target.x -= dx;
   god.controls.target.z -= dz;
+  distantR.invalidate(); // cached shimmer homes are in the old frame
 }
 
 const DT = 1 / 60;
@@ -217,6 +220,7 @@ function frame(now: number) {
   chunks.update(follow.x, follow.z);
   chunks.setColors(env.environment.mood.terrain.color, env.environment.mood.trees.color);
   flocksR.setTint(env.environment.mood.flockTint);
+  distantR.update(manager, follow, env.camera.position, now / 1000, now, env.environment.mood.flockTint, env.renderer.getPixelRatio());
   env.setBlur(
     modeManager.mode === 'fly'
       ? speedToBlurStrength(playerBird.speed, defaultPlayerConfig.cruiseSpeed, defaultPlayerConfig.maxSpeed)

@@ -63,6 +63,31 @@ export class FlockManager {
     return n;
   }
 
+  /**
+   * Every flock (active or not) whose home is within `maxR` of `center`
+   * (render space), nearest first, homes in render space. Derived purely from
+   * the memoized specs — this is how the renderer teases far-off murmurations
+   * without paying to simulate them.
+   */
+  flocksWithin(center: Vec3, maxR: number): { spec: FlockSpec; home: Vec3; d: number; active: boolean }[] {
+    const ax = center.x + this.originX;
+    const az = center.z + this.originZ;
+    const reach = Math.ceil(maxR / REGION_SIZE);
+    const rx0 = Math.floor(ax / REGION_SIZE);
+    const rz0 = Math.floor(az / REGION_SIZE);
+    const out: { spec: FlockSpec; home: Vec3; d: number; active: boolean }[] = [];
+    for (let rx = rx0 - reach; rx <= rx0 + reach; rx++) {
+      for (let rz = rz0 - reach; rz <= rz0 + reach; rz++) {
+        const spec = this.specFor(rx, rz);
+        if (!spec) continue;
+        const d = Math.hypot(spec.home.x - ax, spec.home.z - az);
+        if (d > maxR) continue;
+        out.push({ spec, d, active: this.active.has(`${rx},${rz}`), home: { x: spec.home.x - this.originX, y: spec.home.y, z: spec.home.z - this.originZ } });
+      }
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
   /** Floating-origin rebase: shift all active flocks into the new render frame. */
   applyOffset(dx: number, dz: number): void {
     this.originX += dx;
