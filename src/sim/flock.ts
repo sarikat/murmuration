@@ -57,6 +57,8 @@ export class Flock {
   // Fixed bird count for this instance. Frozen at construction so live cfg
   // mutation can't desync the Float32Arrays.
   private readonly n: number;
+  /** The spawn seed — a stable identity (renderer keys per-bird looks on it). */
+  readonly seed: number;
   // Roam volume (mutable home so a floating-origin rebase can shift it).
   readonly home: { x: number; y: number; z: number };
   readonly halfX: number; readonly halfY: number; readonly halfZ: number;
@@ -75,6 +77,7 @@ export class Flock {
     this.cfg = cfg;
     const n = spawn.count;
     this.n = n;
+    this.seed = spawn.seed;
     this.home = { ...spawn.home };
     this.halfX = spawn.halfX; this.halfY = spawn.halfY; this.halfZ = spawn.halfZ;
     this.floorY = spawn.floorY;

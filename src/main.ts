@@ -198,7 +198,7 @@ function frame(now: number) {
   if (now - rebaseAt >= 1000) { rebaseAt = now; maybeRebase(); }
   // How far this display frame sits between the last two fixed steps.
   const alpha = acc / DT;
-  flocksR.update(manager, alpha);
+  flocksR.update(manager, alpha, now / 1000);
   lerpPose(drawPose, prevPose, playerBird, alpha);
   if (modeManager.mode === 'fly') {
     // In fly mode the influence rides the player bird; don't draw the red
