@@ -17,6 +17,14 @@ export interface BoidsConfig {
   separationWeight: number;
   alignmentWeight: number;
   cohesionWeight: number;
+  // Neighbourhood model (ADR 0019). 'metric' (default): every bird within
+  // perceptionRadius. 'topological': the topologicalK nearest birds within
+  // topoSearchRadius — how real starlings do it (Ballerini et al. 2008: ~6–7
+  // neighbours regardless of density), which keeps cohesion when a flock
+  // stretches thin and lets density waves propagate.
+  neighborMode: 'metric' | 'topological';
+  topologicalK: number;
+  topoSearchRadius: number;
   // Peer leadership (Milestone 3, ADR 0018) — "influence without convergence".
   peerFalloff: number;      // influence strength = (1 - d/radius)^peerFalloff; 0 = flat (hard edge)
   peerPersonalSpace: number; // radius of the repulsion bubble around the leader
@@ -34,6 +42,9 @@ export const defaultConfig: BoidsConfig = {
   separationWeight: 1.7,
   alignmentWeight: 1.0,
   cohesionWeight: 0.9,
+  neighborMode: 'metric',
+  topologicalK: 7,
+  topoSearchRadius: 90,
   // Chosen by `npm run metrics-loop`, ranked by WORST run (ADR 0018). Spacing
   // collapses as influence weight × peerFollowWeight grows past ~1.5; the
   // default (weight 3 × 0.25 = 0.75) keeps a wide margin.
@@ -72,6 +83,8 @@ export class Flock {
   private readonly accX: Float32Array; private readonly accY: Float32Array; private readonly accZ: Float32Array;
   private readonly hash: SpatialHash;
   private readonly neighbors: Int32Array; // reusable neighbor-index buffer for gather()
+  private topoD = new Float64Array(0);     // k-nearest selection scratch (topological mode)
+  private topoJ = new Int32Array(0);
 
   constructor(cfg: BoidsConfig, spawn: FlockSpawn) {
     this.cfg = cfg;
@@ -109,6 +122,29 @@ export class Flock {
 
   get count(): number { return this.n; }
 
+  /**
+   * Keep only the k nearest of the m candidates in `neighbors` (written back
+   * to its front, nearest first; ties keep gather order — deterministic).
+   * Insertion into a k-slot sorted buffer: O(m·k), allocation-free.
+   */
+  private selectNearest(i: number, m: number, k: number): number {
+    if (this.topoD.length < k) { this.topoD = new Float64Array(k); this.topoJ = new Int32Array(k); }
+    const nb = this.neighbors, D = this.topoD, J = this.topoJ;
+    const xi = this.posX[i], yi = this.posY[i], zi = this.posZ[i];
+    let size = 0;
+    for (let q = 0; q < m; q++) {
+      const j = nb[q];
+      const dx = this.posX[j] - xi, dy = this.posY[j] - yi, dz = this.posZ[j] - zi;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (size === k && d2 >= D[k - 1]) continue;
+      let p = size < k ? size++ : k - 1;
+      while (p > 0 && D[p - 1] > d2) { D[p] = D[p - 1]; J[p] = J[p - 1]; p--; }
+      D[p] = d2; J[p] = j;
+    }
+    for (let q = 0; q < size; q++) nb[q] = J[q];
+    return size;
+  }
+
   /** Floating-origin rebase: shift every position (and the home) by (-dx, -dz). */
   applyOffset(dx: number, dz: number): void {
     this.home.x -= dx;
@@ -139,7 +175,13 @@ export class Flock {
 
       // The spatial hash already filters to within perceptionRadius (in a
       // deterministic visit order — float sums depend on it).
-      const m = this.hash.gather(i, c.perceptionRadius, nb);
+      let m: number;
+      if (c.neighborMode === 'topological') {
+        m = this.hash.gather(i, c.topoSearchRadius, nb);
+        m = this.selectNearest(i, m, c.topologicalK);
+      } else {
+        m = this.hash.gather(i, c.perceptionRadius, nb);
+      }
       for (let k = 0; k < m; k++) {
         const j = nb[k];
         const dx = px[j] - xi, dy = py[j] - yi, dz = pz[j] - zi;

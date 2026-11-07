@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Flock, defaultConfig, type BoidsConfig, type FlockSpawn } from './flock';
 import { makeInfluence } from './influence';
+import { polarization } from './metrics';
 
 const cfg = (over: Partial<BoidsConfig> = {}): BoidsConfig => ({ ...defaultConfig, ...over });
 // Legacy-shaped roam volume centered at the origin; floor far below = inert.
@@ -112,5 +113,35 @@ describe('Flock invariants', () => {
     run(f, 60, makeInfluence({ active: true, role: 'predator', pos: { x: 0, y: 0, z: 0 } }));
     expect(Number.isFinite(f.posX[0]) && Number.isFinite(f.posY[0]) && Number.isFinite(f.posZ[0])).toBe(true);
     expect(Number.isFinite(f.velX[0]) && Number.isFinite(f.velY[0]) && Number.isFinite(f.velZ[0])).toBe(true);
+  });
+});
+
+describe('topological neighbours (ADR 0019)', () => {
+  const topo = (over: Partial<BoidsConfig> = {}) => cfg({ neighborMode: 'topological', ...over });
+
+  it('is deterministic', () => {
+    const a = new Flock(topo(), spawn({ seed: 9 }));
+    const b = new Flock(topo(), spawn({ seed: 9 }));
+    run(a, 200); run(b, 200);
+    expect(Array.from(a.posX)).toEqual(Array.from(b.posX));
+  });
+
+  it('differs from the metric model (it is actually used)', () => {
+    const a = new Flock(topo(), spawn({ seed: 9 }));
+    const b = new Flock(cfg(), spawn({ seed: 9 }));
+    run(a, 60); run(b, 60);
+    expect(Array.from(a.posX)).not.toEqual(Array.from(b.posX));
+  });
+
+  // NOT asserted: that it organizes. With the metric-tuned weights it does not
+  // (polarization ~0.3–0.5 vs 0.97) — see ADR 0019. Assert only stability.
+  it('stays finite and speed-bounded', () => {
+    const f = new Flock(topo(), spawn({ seed: 3 }));
+    run(f, 900);
+    for (let i = 0; i < f.count; i++) {
+      expect(Number.isFinite(f.posX[i] + f.posY[i] + f.posZ[i])).toBe(true);
+      expect(Math.hypot(f.velX[i], f.velY[i], f.velZ[i])).toBeLessThanOrEqual(defaultConfig.maxSpeed + 1e-3);
+    }
+    expect(polarization(f)).toBeGreaterThanOrEqual(0); // computable, no NaN
   });
 });
