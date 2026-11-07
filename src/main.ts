@@ -18,6 +18,8 @@ import { ModeManager } from './camera/modeManager';
 import { PredatorController } from './input/predatorController';
 import { FlightController } from './input/flightController';
 import { Cockpit } from './ui/cockpit';
+import { Ambience } from './audio/ambience';
+import { ambientMix, NEAR_RADIUS } from './audio/mix';
 import { ChunkManager } from './render/terrain/chunkManager';
 
 // Fly-mode influence tuning: as a predator the player pushes birds away over a
@@ -99,8 +101,15 @@ const modeManager = new ModeManager((m) => {
 new PredatorController(canvas, env.camera, influence, () => god.controls.target.y, () => modeManager.mode === 'god');
 const cockpit = new Cockpit(cfg, influence);
 
+// Ambient sound starts on the first gesture (browser autoplay policy).
+const ambience = new Ambience();
+const startAudio = () => ambience.start();
+window.addEventListener('pointerdown', startAudio);
+window.addEventListener('keydown', startAudio);
+
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'f' || e.key === 'F') modeManager.set('fly');
+  if (e.key === 'n' || e.key === 'N') ambience.toggleMute();
+  else if (e.key === 'f' || e.key === 'F') modeManager.set('fly');
   else if (e.key === 'Escape') modeManager.set('god');
   else if (e.key === 'm' || e.key === 'M') env.environment.cycleMood();
   else if (e.code === 'Backquote') { // ` / ~ toggles the dev HUD for a clean view
@@ -173,6 +182,7 @@ let frames = 0;
 let fpsAt = last;
 // Alternate NND sampling: compute over first 400 birds to keep it cheap (~2 Hz, O(400^2)).
 let nndCache = 0;
+let audioAt = 0;
 
 function frame(now: number) {
   const frameDt = Math.min(0.1, (now - last) / 1000);
@@ -238,12 +248,34 @@ function frame(now: number) {
     nndCache = nearest ? nndSubset(nearest, Math.min(400, nearest.count)) : 0;
     cockpit.showMetrics(nearest ? polarization(nearest) : 0, nndCache, fps, manager.totalBirds(), manager.active.size);
   }
+  if (now - audioAt >= 100) { // ~10 Hz is plenty for ambience
+    audioAt = now;
+    const ear = modeManager.mode === 'fly' ? playerBird.pos : env.camera.position;
+    ambience.apply(ambientMix({
+      mode: modeManager.mode, speed: playerBird.speed,
+      minSpeed: defaultPlayerConfig.minSpeed, maxSpeed: defaultPlayerConfig.maxSpeed,
+      nearBirds: birdsNear(ear, NEAR_RADIUS),
+    }));
+  }
   cockpit.showFlight(modeManager.mode, flightController.role, playerBird.speed);
   cockpit.showSolidity(modeManager.mode, playerBirdRenderer.solidity);
   cockpit.showMood(env.environment.moodName);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/** Birds (across active flocks) within r of p — drives the flock whoosh. */
+function birdsNear(p: { x: number; y: number; z: number }, r: number): number {
+  const r2 = r * r;
+  let n = 0;
+  for (const f of manager.active.values()) {
+    for (let i = 0; i < f.count; i++) {
+      const dx = f.posX[i] - p.x, dy = f.posY[i] - p.y, dz = f.posZ[i] - p.z;
+      if (dx * dx + dy * dy + dz * dz < r2) n++;
+    }
+  }
+  return n;
+}
 
 /** O(n^2) NND over a subset of the flock for the live HUD. */
 function nndSubset(f: Flock, limit: number): number {
