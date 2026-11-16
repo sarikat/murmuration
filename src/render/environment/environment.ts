@@ -1,7 +1,7 @@
 // src/render/environment/environment.ts
 import * as THREE from 'three';
-import { MOODS, lerpMood, lerpColor, crossfadeT, nextMoodIndex, keyLightDirection, type Mood } from './moods';
-import { Starfield, NightDome } from './stars';
+import { MOODS, lerpMood, lerpColor, crossfadeT, nextMoodIndex, keyLightDirection, sunPosition, MOON_ELEVATION, MOON_AZIMUTH_OFFSET, type Mood } from './moods';
+import { Starfield, NightDome, Moon, Aurora } from './stars';
 import { SkyDome } from './sky';
 import { CloudField } from './clouds';
 
@@ -19,6 +19,8 @@ export class Environment {
   private readonly key: THREE.DirectionalLight;
   private readonly stars: Starfield;
   private readonly nightDome: NightDome;
+  private readonly moon: Moon;
+  private readonly aurora: Aurora;
   private time = 0;
   /** Renderer pixel ratio, for point sizes (set by sceneEnv). */
   pixelRatio = 1;
@@ -39,6 +41,8 @@ export class Environment {
     this.clouds = new CloudField(scene, halfX, halfY, halfZ);
     this.nightDome = new NightDome(scene);
     this.stars = new Starfield(scene);
+    this.aurora = new Aurora(scene);
+    this.moon = new Moon(scene);
 
     scene.fog = new THREE.Fog(this.current.fog.color, this.current.fog.near, this.current.fog.far);
     this.ambient = new THREE.AmbientLight(this.current.ambient.color, this.current.ambient.intensity);
@@ -81,6 +85,11 @@ export class Environment {
     this.time += dt;
     this.nightDome.update(this.current.stars, this.current.fog.color, centerX, centerZ);
     this.stars.update(this.current.stars, this.time, this.pixelRatio, centerX, centerZ);
+    const az = this.current.sky.azimuth;
+    // The moon sits where the night key light comes from; the aurora hangs on
+    // the far side of the sky from it.
+    this.moon.update(this.current.stars, sunPosition(MOON_ELEVATION, az + MOON_AZIMUTH_OFFSET), centerX, centerZ);
+    this.aurora.update(this.current.stars, this.time, az + MOON_AZIMUTH_OFFSET + 180, centerX, centerZ);
   }
 
   /** Floating-origin rebase hook (clouds are the only positioned children). */

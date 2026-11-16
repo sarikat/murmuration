@@ -323,3 +323,13 @@ tools when the code that needs them exists:
   all-black headless frame on a cold first load; did not reproduce in ~12
   later captures. Capture params: ?chase ?hud=0 ?flywarm; ?fly=1 snaps the
   camera. 172 tests.
+- 2026-11-16 — Sarika: "I love how it looks." Tail: three streamers read as
+  a flag/trident → one tail feather (ADR 0021 amendment). Night: added a
+  procedural **crescent moon** (earthshine, halo) at the night key-light
+  direction and a faint **aurora** (rays, green→violet) on the far side of the
+  sky (`environment/stars.ts`). Moon had to come down to 11°: the chase cam
+  looks ~14° down, so the frame top is only ~16° up (found by logging heading
+  + moon position from headless Chrome — guessing headings failed twice). The
+  aurora's hard lower edge + diffuse sheet read as dark mountains in the sky →
+  light concentrated in rays, soft edge. Also: the scratchpad dir can vanish
+  between sessions — capture.sh then fails with "no output" (mkdir it).

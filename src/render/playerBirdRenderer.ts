@@ -37,18 +37,16 @@ const SOUL = 0xc8fff0;
 
 const MOTE_RATE_GHOST = 110; // motes/s while fully ghosted (gliding)…
 const MOTE_RATE_SOLID = 12;  // …and while fully material
-const STREAMER_WIDTH = 0.18; // ribbon half-width at the root (local units × SCALE) — wisps, not a sash
-const STREAMER_ANCHORS = [
-  new THREE.Vector3(-0.36, 0.0, -1.15),
-  new THREE.Vector3(0, 0.12, -1.42),
-  new THREE.Vector3(0.36, 0.0, -1.15),
-];
+// One long tail feather off the base of the cloak. (Three streamers read as a
+// flag / trident sticking out of its back — Sarika, 2026-11-16.)
+const STREAMER_WIDTH = 0.26; // half-width at the root (local units × SCALE)
+const STREAMER_ANCHORS = [new THREE.Vector3(0, 0.06, -1.42)];
 
 /**
  * The player: **the Shroud** — a hooded wraith with cloak-blade wings
  * (ADR 0021). Built procedurally, no assets. Read from behind (where the chase
  * camera lives) its identity is the hood's swept peak, the soul-flame between
- * its shoulders, and three cloak streamers; its blade tips come apart into
+ * its shoulders, and one trailing tail feather; its blade tips come apart into
  * smoke motes in the mood's light. Effort makes it material, gliding makes it
  * smoke (ADR 0015). Purely render-side: reads sim state only.
  */
@@ -207,7 +205,7 @@ export class PlayerBirdRenderer {
     this.motes.frustumCulled = false;
     scene.add(this.motes);
 
-    // --- Cloak streamers (world space): one strip geometry, 3 ribbons.
+    // --- Tail feather (world space): a ribbon strip geometry (one per anchor).
     const nv = STREAMER_ANCHORS.length * STREAMER_POINTS * 2;
     const rg = new THREE.BufferGeometry();
     this.ribbonPos = new THREE.BufferAttribute(new Float32Array(nv * 3), 3).setUsage(THREE.DynamicDrawUsage);

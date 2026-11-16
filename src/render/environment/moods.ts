@@ -90,7 +90,9 @@ export const MOODS: Mood[] = [
 export const MOON_HANDOVER_HI = 2;
 /** …and at/below which it is pure moon. */
 export const MOON_HANDOVER_LO = -6; // = night's sun elevation: the handover spans the whole dusk→night fade
-export const MOON_ELEVATION = 28;
+// A low moon over the hills: the chase camera looks ~14° down, so the top of
+// the frame is only ~16° above the horizon — anything higher is never seen.
+export const MOON_ELEVATION = 11;
 /** Moon azimuth relative to the sun. NOT 180: blending two near-opposite
  *  directions whips the normalized light around mid-fade. 40° keeps the
  *  sun→moon handover a gentle ~45° arc. */

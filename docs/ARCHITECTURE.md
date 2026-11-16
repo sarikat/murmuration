@@ -28,8 +28,8 @@ tapered, personal-space-respecting, follow-behind influence that brings a flock
 through a turn (ADR [0018](adr/0018-peer-leadership-tapered-influence.md)). The player is **the Shroud**
 (ADR [0021](adr/0021-the-shroud-player-character.md), building on
 [0015](adr/0015-wraith-pass-dissolving-player-bird.md)): a hooded wraith with
-cloak-blade wings, a constant teal soul-flame between its shoulders, three cloth
-streamers, and blade tips that break into smoke motes in the mood's light —
+cloak-blade wings, a constant teal soul-flame between its shoulders, a single
+cloth tail feather, and blade tips that break into smoke motes in the mood's light —
 materializing under effort, coming apart on the glide. The fixed box is gone: an endless, deterministic forest of misty
 conifer hills streams beneath you (ADR [0012](adr/0012-procedural-infinite-world-chunked-terrain.md)),
 with **multiple region-seeded flocks** discovered as you explore
@@ -88,7 +88,8 @@ src/
     environment/ moods.ts (PURE presets + crossfade math; per-mood fog/terrain/
                  tree colours — fog far 1300–1600 hides streaming)
                  sky.ts · clouds.ts (deck re-centers on the follow point, wraps)
-                 stars.ts (Starfield + NightDome — opacity = mood.stars)
+                 stars.ts (Starfield + NightDome + crescent Moon (at the night
+                 key-light direction) + faint Aurora — opacity = mood.stars)
                  moods: dawn · golden · dusk · night; keyLightDirection()
                  hands the key light from sun to moon as the sun sets
                  environment.ts (sky+clouds+fog+lights; crossfade; applyOffset)

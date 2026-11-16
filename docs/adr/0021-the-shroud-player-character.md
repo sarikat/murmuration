@@ -72,3 +72,9 @@ chase camera instead of easing in from God mode.
 - Tuning: silhouette/blades/streamers/soul in `render/playerBirdRenderer.ts`
   (top-of-file constants); mote curves in `render/wraithTrail.ts`; rim/edge in
   `render/wraithMaterial.ts` + `render/wraith.ts`.
+
+## Amendment (2026-11-16, after Sarika's first look)
+
+- Three streamers read as "a flag / triple-pronged feather coming out of its
+  back" → **one** centred tail feather (half-width 0.26). The `Streamer`
+  module and ribbon code are unchanged — `STREAMER_ANCHORS` has one entry.

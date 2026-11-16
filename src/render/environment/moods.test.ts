@@ -139,7 +139,7 @@ describe('night + moon handover', () => {
   });
   it('after sunset the key light comes from above (the moon), never from under the world', () => {
     for (const m of MOODS) expect(keyLightDirection(m.sky.elevation, m.sky.azimuth).y).toBeGreaterThan(0);
-    expect(keyLightDirection(-6, 150).y).toBeGreaterThan(0.3);
+    expect(keyLightDirection(-6, 150).y).toBeGreaterThan(0.15); // a low, raking moon — but above the world
   });
   it('the handover is continuous (no light jump mid-crossfade)', () => {
     let prev = keyLightDirection(MOON_HANDOVER_HI + 1, 150);
