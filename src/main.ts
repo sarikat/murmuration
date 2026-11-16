@@ -18,6 +18,7 @@ import { ModeManager } from './camera/modeManager';
 import { PredatorController } from './input/predatorController';
 import { FlightController } from './input/flightController';
 import { Cockpit } from './ui/cockpit';
+import { Intro } from './ui/intro';
 import { Ambience } from './audio/ambience';
 import { ambientMix, NEAR_RADIUS } from './audio/mix';
 import { ChunkManager } from './render/terrain/chunkManager';
@@ -79,10 +80,12 @@ const prevPose = makePose(playerBird);
 const drawPose = makePose(playerBird);
 playerBirdRenderer.setVisible(false);
 
-const flightController = new FlightController(canvas);
+// Pointer lock only in fly mode (modeManager is declared below; read lazily).
+const flightController = new FlightController(canvas, undefined, () => modeManager.mode === 'fly');
 
 // God↔Fly switch. On mode change, hand off camera/controls and influence ownership.
 const modeManager = new ModeManager((m) => {
+  intro?.setMode(m);
   if (m === 'fly') {
     playerBirdRenderer.setVisible(true);
     god.controls.enabled = false;
@@ -105,6 +108,12 @@ const modeManager = new ModeManager((m) => {
 // The predator drag controls are inert in fly mode (the player bird owns the influence there).
 new PredatorController(canvas, env.camera, influence, () => god.controls.target.y, () => modeManager.mode === 'god');
 const cockpit = new Cockpit(cfg, influence);
+// The public title card. Its Fly button is a user gesture, so it can take the
+// pointer lock in the same click (browsers refuse it otherwise).
+const intro: Intro | undefined = new Intro(() => {
+  modeManager.set('fly');
+  canvas.requestPointerLock();
+});
 
 // Ambient sound starts on the first gesture (browser autoplay policy).
 const ambience = new Ambience();
@@ -151,10 +160,14 @@ for (let s = 0; s < flywarm; s++) {
   copyPose(prevPose, playerBird);
   playerBirdRenderer.update(playerBird, env.environment.mood.wraithRim);
 }
-// Optional `?hud=0`: start in clean view (captures; same as pressing `).
-if (new URLSearchParams(location.search).get('hud') === '0') {
+// The dev HUD starts hidden for the public (` toggles it). `?hud=1` shows it
+// on load; `?intro=0` hides the title card (captures).
+if (new URLSearchParams(location.search).get('hud') === '1') {
   const hud = document.getElementById('hud');
-  if (hud) hud.style.display = 'none';
+  if (hud) hud.style.display = '';
+}
+if (new URLSearchParams(location.search).get('intro') === '0') {
+  for (const id of ['intro', 'home', 'hint']) document.getElementById(id)?.classList.add('is-hidden');
 }
 // Optional `?mood=N`: start on mood N with no crossfade, so headless capture
 // (which only gets a few frames) sees the real mood, not a mid-fade blend.

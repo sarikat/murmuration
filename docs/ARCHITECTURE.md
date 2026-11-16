@@ -99,7 +99,8 @@ src/
            flightController.ts
   audio/   mix.ts (PURE — speed/nearby birds → wind & wing-whoosh levels)
            ambience.ts (Web Audio noise voices; starts on first gesture; N mutes)
-  ui/      cockpit.ts (sliders mutate the SHARED BoidsConfig → all flocks;
+  ui/      intro.ts + intro.css (public title card / Fly button / home link /
+           touch notice — ADR 0022) · cockpit.ts (dev HUD, hidden by default) (sliders mutate the SHARED BoidsConfig → all flocks;
            metrics show nearest-flock pol/NND + active birds/flocks)
   main.ts  fixed-timestep loop (DT=1/60), rendering at alpha = acc/DT between
            the last two steps (ADR 0017); WORLD_SEED (?seed=, ints or text) → Terrain/FlockManager/
@@ -113,6 +114,7 @@ scripts/   metrics-loop.ts (npm run metrics-loop — headless knob sweep, ranked
 .github/   workflows/ci.yml (typecheck, test, build on push to main + PRs)
 ```
 
+Live at https://murmuration.sarikatt.com (Cloudflare Pages, deploys `main`; ADR 0022).
 Run it: `npm run dev` (→ http://localhost:5173), `npm test`, `npm run typecheck`,
 `npm run metrics-loop`.
 Controls (God orbit/drag-predator · `F` fly · `P` predator/peer · `M` mood ·
@@ -147,7 +149,7 @@ reacting to flock proximity (needs flock queries in the render layer; belongs
 with M3); flock-bird possession; first-person
 camera; scoring/objectives;
 obstacles/wind (trees are silhouettes, not colliders); terrain biomes/water;
-persisted flock state across deactivation; GPU compute; public deploy.
+persisted flock state across deactivation; GPU compute.
 
 ## Testing strategy
 

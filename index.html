@@ -3,7 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Murmuration — Milestone 1</title>
+    <title>Murmuration — Sarika Tyagi</title>
+    <meta name="description" content="Murmuration by Sarika Tyagi: fly as a hooded wraith through an endless dusk, among starling murmurations that flock from a few simple rules — and lead them, or scatter them." />
+    <meta name="author" content="Sarika Tyagi" />
+    <link rel="canonical" href="https://murmuration.sarikatt.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sarika Tyagi" />
+    <meta property="og:title" content="Murmuration — Sarika Tyagi" />
+    <meta property="og:description" content="Fly as a hooded wraith among starling murmurations — lead them, or scatter them." />
+    <meta property="og:url" content="https://murmuration.sarikatt.com/" />
+    <meta property="og:image" content="https://murmuration.sarikatt.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#050508" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23c8fff0'/%3E%3C/svg%3E" />
+    <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "VideoGame", "name": "Murmuration", "description": "Fly as a hooded wraith through an endless procedural dusk among starling murmurations that flock from a few simple rules — lead them, or scatter them.", "url": "https://murmuration.sarikatt.com/", "gamePlatform": "Web browser", "playMode": "SinglePlayer", "author": {"@type": "Person", "@id": "https://sarikatt.com/#person", "name": "Sarika Tyagi", "url": "https://sarikatt.com/"}}]</script>
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { height: 100%; overflow: hidden; background: #0a0e1a; }
@@ -33,7 +48,16 @@
   </head>
   <body>
     <canvas id="scene"></canvas>
-    <div id="hud">
+    <a id="home" href="https://sarikatt.com/">&larr; sarikatt.com</a>
+    <section id="intro" aria-label="Murmuration">
+      <h1>Murmuration</h1>
+      <p class="lede">Fly as a wraith among the starlings. Lead them, or scatter them.</p>
+      <button class="fly" type="button">Fly</button>
+      <p class="keys"><b>mouse</b> steer · <b>space</b> flap · <b>W</b> faster<br /><b>P</b> lead or hunt · <b>M</b> change the light · <b>N</b> sound<br /><b>esc</b> stop and watch</p>
+      <p class="touch">Flying needs a mouse and keyboard — on this device you can watch. Drag to look around.</p>
+    </section>
+    <p id="hint">F to fly · M change the light</p>
+    <div id="hud" style="display:none">
       <h1>Murmuration</h1>
       <div class="stat"><span>birds (active)</span><b id="count">—</b></div>
       <div class="stat"><span>flocks (active)</span><b id="flocks">—</b></div>

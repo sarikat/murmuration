@@ -14,8 +14,16 @@ export class FlightController {
   private static readonly LOOK_LIMIT = Math.PI * 0.6; // how far you can pan
   private static readonly LOOK_SENS = 0.008;          // radians per mouse unit
 
-  constructor(private readonly dom: HTMLElement, private readonly sensitivity = 0.22) {
-    dom.addEventListener('click', () => { if (document.pointerLockElement !== dom) dom.requestPointerLock(); });
+  /** `canLock`: only take the pointer when this returns true (i.e. in fly
+   *  mode) — otherwise a God-mode click-to-orbit would lock the visitor's mouse. */
+  constructor(
+    private readonly dom: HTMLElement,
+    private readonly sensitivity = 0.22,
+    canLock: () => boolean = () => true,
+  ) {
+    dom.addEventListener('click', () => {
+      if (canLock() && document.pointerLockElement !== dom) dom.requestPointerLock();
+    });
     document.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);

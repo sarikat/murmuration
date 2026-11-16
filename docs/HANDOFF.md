@@ -333,3 +333,10 @@ tools when the code that needs them exists:
   aurora's hard lower edge + diffuse sheet read as dark mountains in the sky →
   light concentrated in rays, soft edge. Also: the scratchpad dir can vanish
   between sessions — capture.sh then fails with "no output" (mkdir it).
+- 2026-11-16 — Merged `wraith-redesign` → `main`. **Launch prep** (ADR 0022,
+  branch `launch-prep`): title card front door in sarikatt.com's type, dev
+  HUD hidden by default (`?hud=1`), touch devices get "watch", pointer lock
+  only in fly mode (a God-mode click used to capture the mouse — bug since
+  M2), share metadata + `public/og.png` rendered from the game. Hosting:
+  Cloudflare Pages at murmuration.sarikatt.com (Sarika owns the domain on
+  Cloudflare). Copy fix: "lead them home" promised a roost that doesn't exist.
