@@ -71,6 +71,8 @@ src/
   render/  sceneEnv.ts (renderer/camera + bloom & radial-blur composer; setPixelRatio)
            adaptiveResolution.ts (pixel-ratio governor) · viewFov.ts (wider FOV
            on upright phones) — both pure, ADR 0023
+           proceduralTexture.ts (cloud/glow/moon pixels computed directly —
+           never canvas-drawn: Safari noises canvas readback, ADR 0024)
            flocksRenderer.ts (ONE pooled InstancedMesh, capacity 1800, all flocks;
                     chevron birds, vertex-shader wingbeats; interpolated)
            birdTraits.ts (PURE — per-bird phase/rate/size keyed by flock seed+index)

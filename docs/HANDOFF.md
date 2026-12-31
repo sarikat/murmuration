@@ -357,3 +357,13 @@ tools when the code that needs them exists:
   setEmulatedMedia any-pointer:coarse, Input.dispatchTouchEvent). Swiftshader
   drops to the resolution floor, as expected; real-phone feel unverified.
   186 tests.
+- 2026-12-31 — Sarika tried the phone preview. **Clouds rendered as coloured
+  confetti** on her phone: canvas-drawn textures + Safari's fingerprinting
+  noise on canvas readback, magnified across the sky. All four canvas
+  textures (cloud, moon, halo, soul glow) are now computed pixels in
+  `render/proceduralTexture.ts` (ADR 0024). Headless Chrome can't reproduce
+  the original bug. **Horizontal touch drag inverted** by request (drag right
+  → bank left). Confirmed on an emulated phone that sarikatt.com's planet →
+  "Visit Murmuration" reaches the game, so merging `mobile` to `main` is all
+  it takes for phone visitors. Preview builds needed `"previews": {}` in
+  wrangler.jsonc. 190 tests.

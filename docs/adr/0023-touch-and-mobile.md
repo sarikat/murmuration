@@ -1,6 +1,6 @@
 # ADR 0023: Touch controls and phones
 
-- **Status:** Accepted
+- **Status:** Accepted; horizontal drag direction amended by ADR 0024
 - **Date:** 2026-12-31
 - **Supersedes:** the "touch-only devices watch" clause of ADR 0022
 

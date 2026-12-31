@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { radialGlow, toTexture } from './proceduralTexture';
 import type { BirdPose } from './birdPose';
 import { initialWraithState, stepWraith, wraithVisuals } from './wraith';
 import { createWraithMaterial, setFrayAttribute, type WraithUniforms } from './wraithMaterial';
@@ -410,19 +411,7 @@ function bladeGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** Soft radial glow for the soul-flame sprite (procedural — no asset). */
+/** Soft radial glow for the soul-flame sprite (computed pixels, ADR 0024). */
 function glowTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.18, 'rgba(255,255,255,0.85)');
-  grd.addColorStop(0.45, 'rgba(255,255,255,0.25)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return toTexture(radialGlow(64, [[0, 1], [0.18, 0.85], [0.45, 0.25], [1, 0]]), 64);
 }

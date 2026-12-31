@@ -15,12 +15,14 @@ export interface StickTuning {
   reach: number;
   /** Response exponent: >1 softens small deflections. */
   curve: number;
-  /** Output scale per axis — pitch is gentler because it never self-levels. */
+  /** Output scale per axis — pitch is gentler because it never self-levels.
+   *  yawGain is negative: inverted horizontal drag, by request (drag right →
+   *  bank left, like pulling the sky). Flip the sign to restore. */
   yawGain: number;
   pitchGain: number;
 }
 
-export const STICK: StickTuning = { deadzone: 6, reach: 60, curve: 1.5, yawGain: 1, pitchGain: 0.7 };
+export const STICK: StickTuning = { deadzone: 6, reach: 60, curve: 1.5, yawGain: -1, pitchGain: 0.7 };
 
 /** One axis: px offset from the touch-down point → [-1, 1] before gain. */
 export function stickAxis(d: number, t: StickTuning = STICK): number {
@@ -31,7 +33,7 @@ export function stickAxis(d: number, t: StickTuning = STICK): number {
 }
 
 /** Screen-space drag (dx right, dy down, CSS px) → steering rates.
- *  Drag up = nose up, matching the mouse (which is not inverted). */
+ *  Drag up = nose up (as with the mouse); horizontal follows yawGain's sign. */
 export function stickToControl(dx: number, dy: number, t: StickTuning = STICK): { yaw: number; pitch: number } {
   return { yaw: stickAxis(dx, t) * t.yawGain, pitch: stickAxis(-dy, t) * t.pitchGain };
 }

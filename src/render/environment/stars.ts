@@ -1,5 +1,6 @@
 // src/render/environment/stars.ts
 import * as THREE from 'three';
+import { crescentMoon, radialGlow, toTexture } from '../proceduralTexture';
 import { mulberry32 } from '../../sim/rng';
 
 const COUNT = 2600;
@@ -160,49 +161,13 @@ export class Moon {
   }
 }
 
+// Moon textures are computed pixels, not canvas drawings (ADR 0024).
 function crescentTexture(): THREE.Texture {
-  const S = 256, c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d')!;
-  const R = S * 0.42, cx = S / 2, cy = S / 2;
-  // Full disc: pale, cool, with soft darker maria (seeded so it never changes).
-  g.save();
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
-  const base = g.createRadialGradient(cx - R * 0.2, cy - R * 0.2, R * 0.1, cx, cy, R);
-  base.addColorStop(0, '#f4f2ea'); base.addColorStop(1, '#cfcbbf');
-  g.fillStyle = base; g.fillRect(0, 0, S, S);
-  const rand = mulberry32(0x0b00);
-  for (let i = 0; i < 14; i++) {
-    const mx = cx + (rand() - 0.5) * R * 1.4, my = cy + (rand() - 0.5) * R * 1.4, mr = R * (0.1 + rand() * 0.28);
-    const m = g.createRadialGradient(mx, my, 0, mx, my, mr);
-    m.addColorStop(0, 'rgba(120,118,112,0.35)'); m.addColorStop(1, 'rgba(120,118,112,0)');
-    g.fillStyle = m; g.fillRect(0, 0, S, S);
-  }
-  // Crescent mask: keep the lit limb, dim the rest to earthshine. The dark
-  // part is a disc offset toward the unlit side, with a soft terminator.
-  g.globalCompositeOperation = 'destination-out';
-  const ox = cx - R * 0.55;
-  const shade = g.createRadialGradient(ox, cy, R * 0.92, ox, cy, R * 1.08);
-  shade.addColorStop(0, 'rgba(0,0,0,0.93)'); // 7% left: earthshine
-  shade.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = shade; g.fillRect(0, 0, S, S);
-  g.restore();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return toTexture(crescentMoon(256), 256);
 }
 
 function haloTexture(): THREE.Texture {
-  const S = 128, c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d')!;
-  const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  grd.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grd.addColorStop(0.12, 'rgba(255,255,255,0.35)');
-  grd.addColorStop(0.4, 'rgba(255,255,255,0.08)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, S, S);
-  return new THREE.CanvasTexture(c);
+  return toTexture(radialGlow(128, [[0, 0.9], [0.12, 0.35], [0.4, 0.08], [1, 0]]), 128, false);
 }
 
 /** Azimuthal span (deg) and elevation band (deg) of the aurora curtain. */

@@ -25,9 +25,9 @@ describe('touch stick', () => {
     expect(stickAxis(half)).toBeLessThan(0.5);
   });
 
-  it('drag right steers right; drag up pulls the nose up (like the mouse)', () => {
+  it('horizontal drag is inverted (drag right banks left); drag up pulls the nose up', () => {
     const r = stickToControl(STICK.reach, 0);
-    expect(r.yaw).toBeGreaterThan(0.99);
+    expect(r.yaw).toBeLessThan(-0.99);
     expect(r.pitch).toBeCloseTo(0);
     const up = stickToControl(0, -STICK.reach);
     expect(up.pitch).toBeCloseTo(STICK.pitchGain);

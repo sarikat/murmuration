@@ -1,27 +1,10 @@
 // src/render/environment/clouds.ts
 import * as THREE from 'three';
+import { cloudPuff, toTexture } from '../proceduralTexture';
 
-/** A soft round cloud puff texture drawn to a canvas (no external asset). */
+/** A soft round cloud puff (computed pixels — see render/proceduralTexture.ts). */
 function makeCloudTexture(): THREE.Texture {
-  const size = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-  // A few overlapping soft radial blobs → a fluffy silhouette.
-  const blob = (cx: number, cy: number, r: number, a: number) => {
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, `rgba(255,255,255,${a})`);
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-  };
-  blob(size * 0.5, size * 0.55, size * 0.42, 0.9);
-  blob(size * 0.35, size * 0.5, size * 0.3, 0.7);
-  blob(size * 0.65, size * 0.52, size * 0.32, 0.7);
-  blob(size * 0.5, size * 0.42, size * 0.26, 0.6);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return toTexture(cloudPuff(128), 128);
 }
 
 interface Cloud { sprite: THREE.Sprite; speed: number; }
