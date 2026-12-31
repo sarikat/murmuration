@@ -53,7 +53,7 @@
 .touch-ui.is-flying .fly-only { display: inline-flex !important; }
 .touch-ui.is-flying .watch-only { display: none !important; }
 
-/* Action buttons, bottom-right under the right thumb. */
+/* The flap button, bottom-right under the right thumb. */
 .touch-acts {
   position: absolute;
   right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
@@ -69,7 +69,6 @@
   transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 .touch-flap { width: 84px; height: 84px; border-color: rgba(200, 255, 240, 0.35); }
-.touch-faster { width: 62px; height: 62px; }
 .touch-round.is-held, .touch-round:active {
   background: rgba(200, 255, 240, 0.16); border-color: var(--soul); color: var(--ink);
 }

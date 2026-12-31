@@ -106,7 +106,7 @@ src/
            ambience.ts (Web Audio noise voices; starts on first gesture; N mutes)
   ui/      intro.ts + intro.css (public title card / Fly button / home link /
            touch copy — ADR 0022) · touchControls.ts + touch.css (phone
-           thumbstick, flap/faster buttons, light/role/sound/land chips — ADR 0023) · cockpit.ts (dev HUD, hidden by default) (sliders mutate the SHARED BoidsConfig → all flocks;
+           thumbstick, flap button, light/role/sound/land chips — ADR 0023) · cockpit.ts (dev HUD, hidden by default) (sliders mutate the SHARED BoidsConfig → all flocks;
            metrics show nearest-flock pol/NND + active birds/flocks)
   main.ts  fixed-timestep loop (DT=1/60), rendering at alpha = acc/DT between
            the last two steps (ADR 0017); WORLD_SEED (?seed=, ints or text) → Terrain/FlockManager/

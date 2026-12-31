@@ -16,7 +16,8 @@ export interface TouchHooks {
  *
  * Flying: put a thumb down anywhere and drag — a faint ring appears where it
  * landed and the bird steers toward the drag for as long as it's held. A quick
- * tap flaps. See-through buttons on the right: flap, and hold for faster.
+ * tap flaps. A see-through flap button sits under the right thumb (flapping
+ * is also how you speed up, so there's no separate faster button).
  * Small chips along the top: change the light, lead or hunt, sound, land.
  *
  * Watching: the orbit view already handles touch (drag to look, pinch to
@@ -53,19 +54,10 @@ export class TouchControls {
     chips.append(this.flyBtn, this.moodBtn, this.roleBtn, this.soundBtn, land);
 
     const acts = el('div', 'touch-acts fly-only');
-    const faster = round('faster', 'touch-faster');
     const flap = round('flap', 'touch-flap');
-    acts.append(faster, flap);
+    acts.append(flap);
 
     flap.addEventListener('pointerdown', (e) => { e.preventDefault(); f.queueFlap(); pulse(flap); });
-    faster.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      faster.setPointerCapture(e.pointerId);
-      f.setBoost(true); faster.classList.add('is-held');
-    });
-    const release = () => { f.setBoost(false); faster.classList.remove('is-held'); };
-    faster.addEventListener('pointerup', release);
-    faster.addEventListener('pointercancel', release);
 
     this.zone.addEventListener('pointerdown', this.onDown);
     this.zone.addEventListener('pointermove', this.onMove);

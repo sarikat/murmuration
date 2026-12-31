@@ -35,3 +35,9 @@ drag to be inverted.
 - Clouds, moon, halo and glow look the same in every browser, privacy
   settings or not.
 - Still unverified on a real phone until Sarika tries the preview.
+
+## Amendment (2026-12-31): no "faster" button on touch
+
+Sarika: flapping already speeds the bird up, so the hold-to-go-faster button
+was redundant. Removed; touch now has the single flap button (plus tap to
+flap). `FlightController.setBoost` went with it. Desktop keeps W / Shift.

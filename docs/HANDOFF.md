@@ -367,3 +367,5 @@ tools when the code that needs them exists:
   "Visit Murmuration" reaches the game, so merging `mobile` to `main` is all
   it takes for phone visitors. Preview builds needed `"previews": {}` in
   wrangler.jsonc. 190 tests.
+- 2026-12-31 — Phone version merged to `main` and live. Removed the touch
+  "faster" button (flap already speeds you up; ADR 0024 amendment).
