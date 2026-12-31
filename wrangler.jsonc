@@ -1,10 +1,11 @@
 // Cloudflare deploy config: serve the Vite build in dist/ as static assets.
-// Having this file stops `wrangler deploy` from trying to auto-configure Vite
-// (which refuses Vite 5). Same setup as sarikat/sarikatt.
+// Having this file stops `wrangler deploy` from trying to auto-configure Vite.
 {
   "name": "murmuration",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist"
-  }
+  },
+  // Lets Workers Builds run `wrangler preview` for non-production branches.
+  "previews": {}
 }
