@@ -53,11 +53,16 @@
 }
 #intro .keys b { color: var(--ink-2); font-weight: 500; }
 #intro .touch { display: none; margin-top: 4px; color: var(--ink-2); }
-#intro.is-touch .fly, #intro.is-touch .keys { display: none; }
-#intro.is-touch .touch { display: block; }
+#intro.is-touch .keys { display: none; }
+#intro.is-touch .touch { display: block; margin-top: 18px; color: var(--ink-3); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+#intro .touch b { color: var(--ink-2); font-weight: 500; }
+/* Keep the card clear of the notch / home indicator on phones. */
+#intro { margin-bottom: env(safe-area-inset-bottom); margin-left: env(safe-area-inset-left); }
 
 #home {
-  position: fixed; top: clamp(16px, 3vh, 28px); right: clamp(16px, 3vw, 32px);
+  position: fixed;
+  top: max(clamp(16px, 3vh, 28px), env(safe-area-inset-top));
+  right: max(clamp(16px, 3vw, 32px), env(safe-area-inset-right));
   font: 400 11px/1 'Geist Mono Variable', ui-monospace, monospace;
   letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--ink-2); text-decoration: none;

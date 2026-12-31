@@ -13,6 +13,10 @@ export class FlightController {
   private lookPitch = 0;
   private static readonly LOOK_LIMIT = Math.PI * 0.6; // how far you can pan
   private static readonly LOOK_SENS = 0.008;          // radians per mouse unit
+  // Touch (ADR 0023): a held thumbstick steers at a held rate (no decay);
+  // `null` when no thumb is down. Boost is the on-screen "faster" button.
+  private stick: { yaw: number; pitch: number } | null = null;
+  private boost = false;
 
   /** `canLock`: only take the pointer when this returns true (i.e. in fly
    *  mode) — otherwise a God-mode click-to-orbit would lock the visitor's mouse. */
@@ -46,11 +50,17 @@ export class FlightController {
     this.pitchInput = Math.max(-1, Math.min(1, -e.movementY * this.sensitivity));
   };
 
+  /** Touch steering: held rates in [-1,1], or null when the thumb lifts. */
+  setStick(v: { yaw: number; pitch: number } | null): void { this.stick = v; }
+  setBoost(on: boolean): void { this.boost = on; }
+  queueFlap(): void { this.flapQueued = true; }
+  toggleRole(): void { this._role = this._role === 'predator' ? 'peer' : 'predator'; }
+
   private onKeyDown = (e: KeyboardEvent) => {
     if (e.repeat) return; // ignore OS key-repeat so held keys don't re-fire toggles/flaps
     this.keys.add(e.code);
     if (e.code === 'Space') this.flapQueued = true;
-    if (e.code === 'KeyP') this._role = this._role === 'predator' ? 'peer' : 'predator';
+    if (e.code === 'KeyP') this.toggleRole();
     if (e.code === 'KeyC') this.looking = true;
   };
   private onKeyUp = (e: KeyboardEvent) => {
@@ -60,11 +70,12 @@ export class FlightController {
 
   /** Called once per fixed step. Returns the current control and decays transient inputs. */
   sample(): ControlInput {
-    const up = this.keys.has('KeyW') || this.keys.has('ShiftLeft');
+    const up = this.keys.has('KeyW') || this.keys.has('ShiftLeft') || this.boost;
     const down = this.keys.has('KeyS');
     this.throttleInput = (up ? 1 : 0) + (down ? -1 : 0);
     // While free-looking, don't steer.
     if (this.looking) { this.yawInput = 0; this.pitchInput = 0; }
+    else if (this.stick) { this.yawInput = this.stick.yaw; this.pitchInput = this.stick.pitch; }
     const c: ControlInput = {
       yaw: this.yawInput, pitch: this.pitchInput, throttle: this.throttleInput, flap: this.flapQueued,
     };

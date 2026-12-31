@@ -18,7 +18,10 @@ import { ModeManager } from './camera/modeManager';
 import { PredatorController } from './input/predatorController';
 import { FlightController } from './input/flightController';
 import { Cockpit } from './ui/cockpit';
-import { Intro } from './ui/intro';
+import { Intro, isTouchOnly } from './ui/intro';
+import { TouchControls } from './ui/touchControls';
+import { initialPixelRatio, ResolutionGovernor } from './render/adaptiveResolution';
+import { fovForAspect } from './render/viewFov';
 import { Ambience } from './audio/ambience';
 import { ambientMix, NEAR_RADIUS } from './audio/mix';
 import { ChunkManager } from './render/terrain/chunkManager';
@@ -60,7 +63,11 @@ const renderGround: HeightSampler = {
   heightAt: (x, z) => terrain.heightAt(x + worldOrigin.x, z + worldOrigin.z),
 };
 
-const env = createSceneEnv(canvas);
+// Phones and tablets (no mouse at all) get on-screen touch controls, a lower
+// starting resolution, and no pointer lock (ADR 0023).
+const TOUCH = isTouchOnly();
+const governor = new ResolutionGovernor(initialPixelRatio(window.devicePixelRatio, TOUCH));
+const env = createSceneEnv(canvas, governor.ratio);
 const chunks = new ChunkManager(env.scene, terrain, WORLD_SEED);
 const god = new GodCamera(env.camera, canvas);
 // `?chase=N`: chase-camera distance (default 42). Capture/inspection only —
@@ -81,11 +88,12 @@ const drawPose = makePose(playerBird);
 playerBirdRenderer.setVisible(false);
 
 // Pointer lock only in fly mode (modeManager is declared below; read lazily).
-const flightController = new FlightController(canvas, undefined, () => modeManager.mode === 'fly');
+const flightController = new FlightController(canvas, undefined, () => modeManager.mode === 'fly' && !TOUCH);
 
 // God↔Fly switch. On mode change, hand off camera/controls and influence ownership.
 const modeManager = new ModeManager((m) => {
   intro?.setMode(m);
+  touchUI?.setMode(m, intro?.hasFlown ?? false);
   if (m === 'fly') {
     playerBirdRenderer.setVisible(true);
     god.controls.enabled = false;
@@ -110,16 +118,32 @@ new PredatorController(canvas, env.camera, influence, () => god.controls.target.
 const cockpit = new Cockpit(cfg, influence);
 // The public title card. Its Fly button is a user gesture, so it can take the
 // pointer lock in the same click (browsers refuse it otherwise).
-const intro: Intro | undefined = new Intro(() => {
+const intro: Intro | undefined = new Intro(startFlying);
+
+/** Fly button (card or chip). Desktop takes the pointer; phones go fullscreen
+ *  where the browser allows it (Android; iPhone Safari has no element fullscreen). */
+function startFlying(): void {
   modeManager.set('fly');
-  canvas.requestPointerLock();
-});
+  if (!TOUCH) { canvas.requestPointerLock?.(); return; }
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
+  }
+}
 
 // Ambient sound starts on the first gesture (browser autoplay policy).
 const ambience = new Ambience();
 const startAudio = () => ambience.start();
 window.addEventListener('pointerdown', startAudio);
+window.addEventListener('touchend', startAudio); // iOS unlocks audio on touchend
 window.addEventListener('keydown', startAudio);
+
+const touchUI: TouchControls | undefined = TOUCH ? new TouchControls({
+  flight: flightController,
+  fly: startFlying,
+  land: () => modeManager.set('god'),
+  cycleMood: () => env.environment.cycleMood(),
+  toggleSound: () => { ambience.start(); return ambience.toggleMute(); },
+}) : undefined;
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'n' || e.key === 'N') ambience.toggleMute();
@@ -137,7 +161,9 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 function resize() {
-  env.resize(window.innerWidth, window.innerHeight);
+  const w = window.innerWidth, h = window.innerHeight;
+  env.camera.fov = fovForAspect(w / h); // upright phones see wider (render/viewFov.ts)
+  env.resize(w, h);
   playerBirdRenderer.setViewport(window.innerHeight * env.renderer.getPixelRatio(), env.camera.fov);
 }
 window.addEventListener('resize', resize);
@@ -274,12 +300,19 @@ function frame(now: number) {
 
   frames++;
   if (now - fpsAt >= 500) {
+    const span = (now - fpsAt) / 1000;
     const fps = Math.round((frames * 1000) / (now - fpsAt));
     frames = 0;
     fpsAt = now;
     // Metrics track the flock nearest the follow point (the one you're with).
     const nearest = manager.nearestTo(follow);
     nndCache = nearest ? nndSubset(nearest, Math.min(400, nearest.count)) : 0;
+    // Adaptive resolution: skip the first seconds (shader compiles) and any
+    // span the tab spent hidden (rAF pauses, which reads as a long slow frame).
+    if (now > 4000 && span < 1.5) {
+      const r = governor.sample(fps, span);
+      if (r !== null) { env.setPixelRatio(r); resize(); }
+    }
     cockpit.showMetrics(nearest ? polarization(nearest) : 0, nndCache, fps, manager.totalBirds(), manager.active.size);
   }
   if (now - audioAt >= 100) { // ~10 Hz is plenty for ambience
@@ -294,6 +327,7 @@ function frame(now: number) {
   cockpit.showFlight(modeManager.mode, flightController.role, playerBird.speed);
   cockpit.showSolidity(modeManager.mode, playerBirdRenderer.solidity);
   cockpit.showMood(env.environment.moodName);
+  touchUI?.showMood(env.environment.moodName);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

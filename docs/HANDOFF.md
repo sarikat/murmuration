@@ -340,3 +340,20 @@ tools when the code that needs them exists:
   M2), share metadata + `public/og.png` rendered from the game. Hosting:
   Cloudflare Pages at murmuration.sarikatt.com (Sarika owns the domain on
   Cloudflare). Copy fix: "lead them home" promised a roost that doesn't exist.
+- 2026-12-29 — **Live.** Cloudflare Workers project `murmuration` (Git-connected
+  to `main`, build `npm run build`, deploy `npx wrangler deploy`, NODE_VERSION
+  22) with custom domain murmuration.sarikatt.com; sarikatt.com connected on
+  the `sarikatt` project. Fallback: murmuration.sweet-queen-baa4.workers.dev.
+  Branch preview URLs are on by default (wrangler warns); npm audit reports 8
+  dev-dependency vulnerabilities.
+- 2026-12-31 — **Phones can fly** (ADR 0023, branch `mobile`). Floating
+  thumbstick (drag anywhere = held steering rate; tap = flap), see-through
+  flap / faster buttons, chips for the light (mood), hunting/leading, sound,
+  land. Wider FOV on upright phones; adaptive pixel ratio (touch starts ≤1.5,
+  steps down under sustained <45 fps, floor 0.75). Sim untouched — touch feeds
+  the same ControlInput. Tested in headless Chrome with phone emulation and
+  CDP touch events, landscape and portrait (script idea: launch Chrome with
+  --remote-debugging-port, Emulation.setTouchEmulationEnabled +
+  setEmulatedMedia any-pointer:coarse, Input.dispatchTouchEvent). Swiftshader
+  drops to the resolution floor, as expected; real-phone feel unverified.
+  186 tests.

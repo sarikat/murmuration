@@ -19,9 +19,12 @@ export interface SceneEnv {
   environment: Environment;
   resize(w: number, h: number): void;
   setBlur(strength: number): void;
+  /** Change render resolution (adaptive resolution, ADR 0023); call resize() after. */
+  setPixelRatio(r: number): void;
 }
 
-export function createSceneEnv(canvas: HTMLCanvasElement): SceneEnv {
+/** `pixelRatio`: starting render resolution (see render/adaptiveResolution.ts). */
+export function createSceneEnv(canvas: HTMLCanvasElement, pixelRatio = Math.min(window.devicePixelRatio, 2)): SceneEnv {
   const scene = new THREE.Scene();
 
   const camera = new THREE.PerspectiveCamera(60, 1, 1, 800000);
@@ -29,7 +32,7 @@ export function createSceneEnv(canvas: HTMLCanvasElement): SceneEnv {
   camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // filmic response for the sky HDR range
   renderer.toneMappingExposure = 0.42; // pulled back so bright moods don't blow out (calm, not glary)
 
@@ -58,5 +61,10 @@ export function createSceneEnv(canvas: HTMLCanvasElement): SceneEnv {
       bloom.setSize(w, h);
     },
     setBlur(strength) { radialBlur.uniforms.strength.value = strength; },
+    setPixelRatio(r) {
+      renderer.setPixelRatio(r);
+      composer.setPixelRatio(r);
+      environment.pixelRatio = r;
+    },
   };
 }

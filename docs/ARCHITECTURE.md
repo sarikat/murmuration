@@ -68,7 +68,9 @@ src/
                           ADR 0016 — + soft ground pull-up @35u, hard floor
                           terrain+6, soft ceiling 350/hard 450; optional HeightSampler)
            (+ *.test.ts)                                   ← pure, 3D, deterministic
-  render/  sceneEnv.ts (renderer/camera + bloom & radial-blur composer)
+  render/  sceneEnv.ts (renderer/camera + bloom & radial-blur composer; setPixelRatio)
+           adaptiveResolution.ts (pixel-ratio governor) · viewFov.ts (wider FOV
+           on upright phones) — both pure, ADR 0023
            flocksRenderer.ts (ONE pooled InstancedMesh, capacity 1800, all flocks;
                     chevron birds, vertex-shader wingbeats; interpolated)
            birdTraits.ts (PURE — per-bird phase/rate/size keyed by flock seed+index)
@@ -95,12 +97,14 @@ src/
                  environment.ts (sky+clouds+fog+lights; crossfade; applyOffset)
                  — moods also carry wraithRim (the mood's light on the player bird)
   camera/  godCamera.ts (OrbitControls) · flightCamera.ts · modeManager.ts
-  input/   predatorController.ts (drag plane clamped around the follow point's y)
+  input/   touchStick.ts (floating thumbstick maths, pure — ADR 0023) ·
+           predatorController.ts (drag plane clamped around the follow point's y)
            flightController.ts
   audio/   mix.ts (PURE — speed/nearby birds → wind & wing-whoosh levels)
            ambience.ts (Web Audio noise voices; starts on first gesture; N mutes)
   ui/      intro.ts + intro.css (public title card / Fly button / home link /
-           touch notice — ADR 0022) · cockpit.ts (dev HUD, hidden by default) (sliders mutate the SHARED BoidsConfig → all flocks;
+           touch copy — ADR 0022) · touchControls.ts + touch.css (phone
+           thumbstick, flap/faster buttons, light/role/sound/land chips — ADR 0023) · cockpit.ts (dev HUD, hidden by default) (sliders mutate the SHARED BoidsConfig → all flocks;
            metrics show nearest-flock pol/NND + active birds/flocks)
   main.ts  fixed-timestep loop (DT=1/60), rendering at alpha = acc/DT between
            the last two steps (ADR 0017); WORLD_SEED (?seed=, ints or text) → Terrain/FlockManager/
@@ -114,7 +118,7 @@ scripts/   metrics-loop.ts (npm run metrics-loop — headless knob sweep, ranked
 .github/   workflows/ci.yml (typecheck, test, build on push to main + PRs)
 ```
 
-Live at https://murmuration.sarikatt.com (Cloudflare Pages, deploys `main`; ADR 0022).
+Live at https://murmuration.sarikatt.com (Cloudflare Workers static assets via `wrangler.jsonc`, deploys `main`; ADR 0022). Phones fly with touch controls (ADR 0023).
 Run it: `npm run dev` (→ http://localhost:5173), `npm test`, `npm run typecheck`,
 `npm run metrics-loop`.
 Controls (God orbit/drag-predator · `F` fly · `P` predator/peer · `M` mood ·

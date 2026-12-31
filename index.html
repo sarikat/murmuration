@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Murmuration — Sarika Tyagi</title>
     <meta name="description" content="Murmuration by Sarika Tyagi: fly as a hooded wraith through an endless dusk, among starling murmurations that flock from a few simple rules — and lead them, or scatter them." />
     <meta name="author" content="Sarika Tyagi" />
@@ -22,7 +22,7 @@
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { height: 100%; overflow: hidden; background: #0a0e1a; }
-      #scene { display: block; width: 100vw; height: 100vh; }
+      #scene { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
       #hud {
         position: fixed; top: 12px; left: 12px;
         font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -54,7 +54,7 @@
       <p class="lede">Fly as a wraith among the starlings. Lead them, or scatter them.</p>
       <button class="fly" type="button">Fly</button>
       <p class="keys"><b>mouse</b> steer · <b>space</b> flap · <b>W</b> faster<br /><b>P</b> lead or hunt · <b>M</b> change the light · <b>N</b> sound<br /><b>esc</b> stop and watch</p>
-      <p class="touch">Flying needs a mouse and keyboard — on this device you can watch. Drag to look around.</p>
+      <p class="touch"><b>drag</b> anywhere to steer · <b>tap</b> to flap<br /><b>faster</b> and <b>flap</b> sit by your right thumb<br />best held sideways</p>
     </section>
     <p id="hint">F to fly · M change the light</p>
     <div id="hud" style="display:none">
